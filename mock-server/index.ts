@@ -1,7 +1,13 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApiResponse } from '../src/types/api';
-import type { AuthTokenResponse, LoginRequest, SignupRequest } from '../src/types/auth';
+import type {
+  AuthTokenResponse,
+  LoginRequest,
+  SignupRequest,
+  SocialLoginRequest,
+  SocialSignupRequest,
+} from '../src/types/auth';
 import type { NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
@@ -79,6 +85,9 @@ function nextSeq(memberId: number) {
 const memberIds = new Map<string, number>();
 let nextMemberId = 1001; // 봇 1-3, 유저 1001-
 const accounts = new Map<string, { password: string; memberId: number; nickname: string }>();
+// 목업: 인가코드 하나를 카카오 계정 하나로 취급
+const socialMembers = new Map<string, { memberId: number; nickname: string }>();
+const REGISTER_TOKEN_PREFIX = 'register:';
 
 let messageSeq = 0;
 
@@ -492,7 +501,13 @@ const server = http.createServer((req, res) => {
     });
   };
 
-  const sendAuthToken = (status: number, memberId: number, nickname: string, message: string) => {
+  const sendAuthToken = (
+    status: number,
+    memberId: number,
+    nickname: string,
+    message: string,
+    extra: Record<string, unknown> = {},
+  ) => {
     const expiresIn = 3600;
     // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
     res.setHeader(
@@ -502,6 +517,7 @@ const server = http.createServer((req, res) => {
     sendJson(status, {
       success: true,
       data: {
+        ...extra,
         memberId,
         nickname,
         accessToken: nickname,
@@ -532,6 +548,98 @@ const server = http.createServer((req, res) => {
         });
       }
       sendAuthToken(200, account.memberId, account.nickname, '로그인 요청이 성공했습니다.');
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/social/login') {
+    return readJson<SocialLoginRequest>(({ provider, authorizationCode }) => {
+      if (!provider || !authorizationCode) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !provider
+            ? 'provider: 소셜 로그인 구분은 필수입니다.'
+            : 'authorizationCode: 인가코드는 필수입니다.',
+        });
+      }
+      if (provider !== 'KAKAO') {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'UNSUPPORTED_PROVIDER',
+          data: null,
+          message: '지원하지 않는 소셜 로그인입니다.',
+        });
+      }
+      if (authorizationCode === 'invalid') {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_AUTHORIZATION_CODE',
+          data: null,
+          message: '유효하지 않은 인가코드입니다.',
+        });
+      }
+      const member = socialMembers.get(authorizationCode);
+      if (member) {
+        return sendAuthToken(
+          200,
+          member.memberId,
+          member.nickname,
+          '소셜 로그인 요청이 성공했습니다.',
+          {
+            isNewUser: false,
+          },
+        );
+      }
+      sendJson(200, {
+        success: true,
+        data: { isNewUser: true, registerToken: `${REGISTER_TOKEN_PREFIX}${authorizationCode}` },
+        message: '소셜 로그인 요청이 성공했습니다.',
+      });
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/social/signup') {
+    return readJson<SocialSignupRequest>(({ registerToken, nickname }) => {
+      if (!registerToken || !nickname) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !registerToken
+            ? 'registerToken: 가입 토큰은 필수입니다.'
+            : 'nickname: 닉네임은 필수입니다.',
+        });
+      }
+      if (!registerToken.startsWith(REGISTER_TOKEN_PREFIX)) {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_REGISTER_TOKEN',
+          data: null,
+          message: '유효하지 않거나 만료된 가입 토큰입니다.',
+        });
+      }
+      const socialId = registerToken.slice(REGISTER_TOKEN_PREFIX.length);
+      if (socialMembers.has(socialId)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'ALREADY_REGISTERED',
+          data: null,
+          message: '이미 가입된 소셜 계정입니다.',
+        });
+      }
+      if (isNicknameTaken(nickname)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+      const memberId = nextMemberId++;
+      memberIds.set(nickname, memberId);
+      socialMembers.set(socialId, { memberId, nickname });
+      sendAuthToken(201, memberId, nickname, '소셜 회원가입 요청이 성공했습니다.');
     });
   }
 
