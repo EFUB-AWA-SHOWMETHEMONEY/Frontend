@@ -1,4 +1,5 @@
 import {
+  CHARACTER_ITEM_DIR,
   CHARACTER_ITEMS,
   CHARACTER_SHEET_DIR,
   SPRITE_COLUMNS,
@@ -60,7 +61,7 @@ export default function Character({
             top: unit(placement.top),
             width: unit(itemSpec.w),
             height: unit(itemSpec.h),
-            backgroundImage: `url(/${itemSpec.file})`,
+            backgroundImage: `url(${CHARACTER_ITEM_DIR}/${item}.png)`,
             transform: placement.flip ? 'scaleX(-1)' : undefined,
           }}
         />

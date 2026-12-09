@@ -13,7 +13,6 @@ interface Point {
 interface CharacterItem {
   slot: ItemSlot;
   name: string;
-  file: string;
   w: number;
   h: number;
   pivot: Point;
@@ -25,7 +24,7 @@ interface SpeciesSpec {
 }
 
 export const SPRITE_FRAME = spec.frame;
-export const SPRITE_ANCHOR = { x: spec.anchor.x, y: spec.anchor.y };
+export const SPRITE_ANCHOR = spec.anchor;
 export const SPRITE_DIRECTIONS = spec.sheet.rows as Direction[];
 export const SPRITE_COLUMNS = spec.sheet.cols.length;
 export const SPRITE_FPS = spec.sheet.fps;
@@ -35,11 +34,11 @@ export const SPRITE_WALK_LOOP = spec.sheet.walkLoop;
 export const SPECIES = Object.keys(spec.species) as Species[];
 export const SPECIES_SPEC = spec.species as Record<Species, SpeciesSpec>;
 export const CHARACTER_ITEMS = spec.items as Record<CharacterItemKey, CharacterItem>;
-export const DEFAULT_SPECIES: Species = 'tiger';
 
 export const FLIPPED_DIRECTIONS: ReadonlySet<Direction> = new Set(['left', 'up']);
 
 export const CHARACTER_SHEET_DIR = '/assets/character';
+export const CHARACTER_ITEM_DIR = '/assets/items/1x';
 
 // TODO: 백엔드 itemId가 확정되면 교체
 export const ITEM_KEY_BY_ID: Record<number, CharacterItemKey> = {

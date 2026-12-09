@@ -5,41 +5,18 @@
   },
   "anchor": {
     "x": 8,
-    "y": 23,
-    "note": "발 밑 중앙 = 월드 좌표(캐릭터 x,y). 이미지 좌상단 = (x-8, y-23). zY = y"
+    "y": 23
   },
-  "scale": 4,
   "sheet": {
-    "layout": "가로=프레임, 세로=방향",
     "rows": ["down", "left", "right", "up"],
     "cols": ["idle", "walk1", "walk2", "walk3", "walk4"],
     "fps": 8,
-    "status": "5종 × 4방향 × 5칸 전부 채움",
     "bobY": [0, 0, -1, 0, -1],
-    "bobNote": "칸별 몸 위아래 오프셋. 아이템 y에 더함",
     "walkLoop": [1, 2, 3, 4]
   },
-  "layers": ["body", "glasses", "ribbon", "hat"],
   "species": {
     "tiger": {
-      "spriteH": 15,
       "earTop": 8,
-      "headTop": 11,
-      "eyeY": 13,
-      "anchors": {
-        "hat": {
-          "x": 8,
-          "y": 11
-        },
-        "glasses": {
-          "x": 8,
-          "y": 13
-        },
-        "ribbon": {
-          "x": 12,
-          "y": 11
-        }
-      },
       "anchorsByDir": {
         "down": {
           "hat": {
@@ -97,24 +74,7 @@
       }
     },
     "rabbit": {
-      "spriteH": 18,
       "earTop": 5,
-      "headTop": 10,
-      "eyeY": 13,
-      "anchors": {
-        "hat": {
-          "x": 8,
-          "y": 10
-        },
-        "glasses": {
-          "x": 8,
-          "y": 13
-        },
-        "ribbon": {
-          "x": 12,
-          "y": 10
-        }
-      },
       "anchorsByDir": {
         "down": {
           "hat": {
@@ -172,24 +132,7 @@
       }
     },
     "mouse": {
-      "spriteH": 16,
       "earTop": 7,
-      "headTop": 10,
-      "eyeY": 13,
-      "anchors": {
-        "hat": {
-          "x": 8,
-          "y": 10
-        },
-        "glasses": {
-          "x": 8,
-          "y": 13
-        },
-        "ribbon": {
-          "x": 12,
-          "y": 10
-        }
-      },
       "anchorsByDir": {
         "down": {
           "hat": {
@@ -247,24 +190,7 @@
       }
     },
     "dog": {
-      "spriteH": 15,
       "earTop": 8,
-      "headTop": 9,
-      "eyeY": 13,
-      "anchors": {
-        "hat": {
-          "x": 8,
-          "y": 9
-        },
-        "glasses": {
-          "x": 8,
-          "y": 13
-        },
-        "ribbon": {
-          "x": 12,
-          "y": 9
-        }
-      },
       "anchorsByDir": {
         "down": {
           "hat": {
@@ -322,24 +248,7 @@
       }
     },
     "dragon": {
-      "spriteH": 16,
       "earTop": 7,
-      "headTop": 10,
-      "eyeY": 13,
-      "anchors": {
-        "hat": {
-          "x": 8,
-          "y": 10
-        },
-        "glasses": {
-          "x": 8,
-          "y": 13
-        },
-        "ribbon": {
-          "x": 12,
-          "y": 10
-        }
-      },
       "anchorsByDir": {
         "down": {
           "hat": {
@@ -407,7 +316,6 @@
     "hat-straw": {
       "slot": "hat",
       "name": "밀짚모자",
-      "file": "assets/items/1x/hat-straw.png",
       "w": 16,
       "h": 7,
       "pivot": {
@@ -418,7 +326,6 @@
     "hat-crown": {
       "slot": "hat",
       "name": "왕관",
-      "file": "assets/items/1x/hat-crown.png",
       "w": 12,
       "h": 7,
       "pivot": {
@@ -429,7 +336,6 @@
     "glasses-round": {
       "slot": "glasses",
       "name": "동그란 안경",
-      "file": "assets/items/1x/glasses-round.png",
       "w": 14,
       "h": 5,
       "pivot": {
@@ -440,7 +346,6 @@
     "glasses-sun": {
       "slot": "glasses",
       "name": "선글라스",
-      "file": "assets/items/1x/glasses-sun.png",
       "w": 14,
       "h": 4,
       "pivot": {
@@ -451,7 +356,6 @@
     "ribbon-bow": {
       "slot": "ribbon",
       "name": "나비 리본",
-      "file": "assets/items/1x/ribbon-bow.png",
       "w": 9,
       "h": 5,
       "pivot": {
@@ -459,6 +363,5 @@
         "y": 2
       }
     }
-  },
-  "itemNote": "좌상단 = (anchorsByDir[dir][slot].x − pivot.x, anchorsByDir[dir][slot].y − pivot.y + bobY[col]). anchor가 null이면 그리지 않음. 슬롯당 1개."
+  }
 }

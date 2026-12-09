@@ -1,4 +1,6 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { useStore } from 'zustand';
+import type { StoreApi } from 'zustand/vanilla';
 import Character from '@/components/common/Character';
 import {
   SPRITE_ANCHOR,
@@ -7,11 +9,13 @@ import {
   type Direction,
   type Species,
 } from '@/constants/character';
+import type { PlayerMotion } from '@/hooks/usePlayerMovement';
 import { useRemoteMotion } from '@/hooks/useRemoteMotion';
 import { useWalkFrame } from '@/hooks/useWalkFrame';
+import { plazaStore } from '@/stores/plazaStore';
 import type { PlazaParticipant } from '@/types/socket';
 import { getCharacterTop, getItemKey, getSpecies } from '@/utils/character';
-import { px } from '@/utils/plaza';
+import { getNicknameColor, px } from '@/utils/plaza';
 
 interface CharacterBodyProps {
   nickname: string;
@@ -23,7 +27,7 @@ interface CharacterBodyProps {
   nicknameColor?: string;
 }
 
-export function CharacterBody({
+function CharacterBody({
   nickname,
   species,
   item = null,
@@ -53,7 +57,7 @@ export function CharacterBody({
   );
 }
 
-export const RemoteCharacter = memo(function RemoteCharacter({
+const RemoteCharacter = memo(function RemoteCharacter({
   participant,
 }: {
   participant: PlazaParticipant;
@@ -74,3 +78,44 @@ export const RemoteCharacter = memo(function RemoteCharacter({
     </div>
   );
 });
+export function PlayerCharacter({
+  motionStore,
+  nickname,
+}: {
+  motionStore: StoreApi<PlayerMotion>;
+  nickname: string;
+}) {
+  const direction = useStore(motionStore, (state) => state.direction);
+  const isWalking = useStore(motionStore, (state) => state.isWalking);
+  const myMemberId = useStore(plazaStore, (state) => state.myMemberId);
+  const equippedItem = useStore(plazaStore, (state) =>
+    state.myMemberId === null ? null : state.participants[state.myMemberId]?.equippedItem,
+  );
+  if (myMemberId === null) return null;
+  return (
+    <CharacterBody
+      nickname={nickname}
+      species={getSpecies(myMemberId)}
+      item={getItemKey(equippedItem)}
+      direction={direction}
+      isWalking={isWalking}
+      isMe
+      nicknameColor={getNicknameColor(myMemberId)}
+    />
+  );
+}
+
+export function RemoteCharacters() {
+  const participants = useStore(plazaStore, (state) => state.participants);
+  const myMemberId = useStore(plazaStore, (state) => state.myMemberId);
+  const others = useMemo(
+    () =>
+      myMemberId === null
+        ? []
+        : Object.values(participants).filter((p) => p.memberId !== myMemberId),
+    [participants, myMemberId],
+  );
+  return others.map((participant) => (
+    <RemoteCharacter key={participant.memberId} participant={participant} />
+  ));
+}

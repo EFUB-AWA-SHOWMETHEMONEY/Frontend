@@ -346,7 +346,7 @@ const bots: Bot[] = ['모아', '아모', '모모'].map((nickname, i) => {
   return {
     memberId: i + 1,
     nickname,
-    equippedItem: BOT_ITEMS[i],
+    equippedItem: BOT_ITEMS[i % BOT_ITEMS.length],
     ...pos,
     targetX: target.x,
     targetY: target.y,

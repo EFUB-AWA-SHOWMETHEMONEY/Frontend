@@ -1,6 +1,5 @@
 import {
   CHARACTER_ITEMS,
-  DEFAULT_SPECIES,
   FLIPPED_DIRECTIONS,
   ITEM_KEY_BY_ID,
   SPECIES,
@@ -13,8 +12,7 @@ import {
 import type { EquippedItem } from '@/types/socket';
 
 // TODO: 서버가 종족을 내려주면 그 값으로 교체
-export const getSpecies = (memberId: number | null): Species =>
-  memberId === null ? DEFAULT_SPECIES : SPECIES[memberId % SPECIES.length];
+export const getSpecies = (memberId: number): Species => SPECIES[memberId % SPECIES.length];
 
 export const getItemKey = (item: EquippedItem | null | undefined): CharacterItemKey | null =>
   (item && ITEM_KEY_BY_ID[item.itemId]) ?? null;
