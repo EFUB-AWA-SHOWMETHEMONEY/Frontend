@@ -13,10 +13,10 @@ import {
   PLAZA_OBJECTS,
 } from '@/constants/plaza';
 import { DESIGN_WIDTH } from '@/constants/layout';
+import { useMyInfo } from '@/hooks/useMyInfo';
 import { usePlayerMovement } from '@/hooks/usePlayerMovement';
 import { usePlazaSocket } from '@/hooks/usePlazaSocket';
 import { authStore } from '@/stores/authStore';
-import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
 import { px } from '@/utils/plaza';
@@ -35,8 +35,8 @@ export default function PlazaView() {
   const myNickname = useStore(plazaStore, (state) =>
     state.myMemberId === null ? undefined : state.participants[state.myMemberId]?.nickname,
   );
-  const fallbackNickname = useStore(memberStore, (state) => state.nickname);
-  const nickname = myNickname ?? fallbackNickname;
+  const fallbackNickname = useMyInfo().data?.nickname;
+  const nickname = myNickname ?? fallbackNickname ?? '';
   const [showWelcome, setShowWelcome] = useState(() => !authStore.getState().plazaWelcomed);
 
   useEffect(() => {

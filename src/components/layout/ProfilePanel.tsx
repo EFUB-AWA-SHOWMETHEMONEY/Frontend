@@ -1,19 +1,20 @@
 'use client';
+import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useId, useState, type SubmitEvent } from 'react';
-import { useStore } from 'zustand';
 import Button from '@/components/common/Button';
 import Character from '@/components/common/Character';
 import DuplicateCheckButton from '@/components/common/DuplicateCheckButton';
 import { AGE_OPTIONS, NAME_MAX_LENGTH, NICKNAME_MAX_LENGTH } from '@/constants/signup';
 import { useLogout } from '@/hooks/useLogout';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { MY_INFO_QUERY_KEY, useMyInfo } from '@/hooks/useMyInfo';
 import {
   NICKNAME_CHECK_MESSAGES,
   canRequestNicknameCheck,
   useNicknameCheck,
 } from '@/hooks/useNicknameCheck';
-import { memberStore, type MemberProfile } from '@/stores/memberStore';
+import type { MemberProfile, MyInfoResponse } from '@/types/member';
 import HeaderPanel from './HeaderPanel';
 
 const CARD_CLASS =
@@ -24,15 +25,15 @@ const EDIT_INPUT_CLASS = 'min-w-0 flex-1 bg-transparent text-[#1c1b1f] outline-n
 export default function ProfilePanel({ onClose }: { onClose: () => void }) {
   const logout = useLogout();
   const { species, item } = useMyCharacter();
+  const queryClient = useQueryClient();
+  const myInfo = useMyInfo();
   const [editing, setEditing] = useState(false);
-  const name = useStore(memberStore, (state) => state.name);
-  const nickname = useStore(memberStore, (state) => state.nickname);
-  const age = useStore(memberStore, (state) => state.age);
+  const profile = myInfo.data;
 
   const rows = [
-    { label: '이름', value: name },
-    { label: '닉네임', value: nickname },
-    { label: '나이', value: `만 ${age}세` },
+    { label: '이름', value: profile?.name },
+    { label: '닉네임', value: profile?.nickname },
+    { label: '나이', value: profile && `만 ${profile.age}세` },
   ];
 
   return (
@@ -45,8 +46,9 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           type="button"
           aria-label="프로필 수정"
           aria-pressed={editing}
+          disabled={!profile}
           onClick={() => setEditing((value) => !value)}
-          className="size-8 shrink-0 cursor-pointer"
+          className="size-8 shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-50"
         >
           <Image src="/assets/ui/edit.svg" alt="" width={32} height={32} />
         </button>
@@ -64,12 +66,17 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           <Character species={species} item={item} direction="left" scale={12} label="내 캐릭터" />
         </div>
       </div>
-      {editing ? (
+      {editing && profile ? (
         <ProfileEditForm
-          profile={{ name, nickname, age }}
+          profile={profile}
           onCancel={() => setEditing(false)}
-          onSave={(profile) => {
-            if (memberStore.getState().updateProfile(profile)) setEditing(false);
+          onSave={(next) => {
+            // TODO: 회원 정보 수정 API 연동 전까지 화면에만 반영
+            queryClient.setQueryData<MyInfoResponse>(
+              MY_INFO_QUERY_KEY,
+              (current) => current && { ...current, ...next },
+            );
+            setEditing(false);
           }}
         />
       ) : (
@@ -82,6 +89,11 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
               </div>
             ))}
           </dl>
+          {myInfo.isError && (
+            <p role="alert" className="text-sm text-red">
+              내 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요
+            </p>
+          )}
           <div className="mt-auto flex flex-col items-end gap-2 text-xl">
             <button
               type="button"
