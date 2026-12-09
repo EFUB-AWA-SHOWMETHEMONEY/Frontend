@@ -15,6 +15,7 @@ import {
 import { DESIGN_WIDTH } from '@/constants/layout';
 import { usePlayerMovement } from '@/hooks/usePlayerMovement';
 import { usePlazaSocket } from '@/hooks/usePlazaSocket';
+import { authStore } from '@/stores/authStore';
 import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
@@ -36,12 +37,14 @@ export default function PlazaView() {
   );
   const fallbackNickname = useStore(memberStore, (state) => state.nickname);
   const nickname = myNickname ?? fallbackNickname;
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [showWelcome, setShowWelcome] = useState(() => !authStore.getState().plazaWelcomed);
 
   useEffect(() => {
+    if (!showWelcome) return;
+    authStore.getState().markPlazaWelcomed();
     const timer = window.setTimeout(() => setShowWelcome(false), WELCOME_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [showWelcome]);
 
   const toastMessage = pendingEntranceId
     ? `${BUILDING_LABELS[pendingEntranceId]}은 준비 중이에요`
