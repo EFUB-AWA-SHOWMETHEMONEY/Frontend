@@ -27,8 +27,8 @@ export const PLAZA_WALKABLE: PlazaRect[] = layout.walkable;
 export const PLAZA_ENTRANCES: PlazaEntrance[] = layout.entrances;
 
 export const BUILDING_ROUTES: Record<string, string | null> = {
-  trade: null,
-  auction: null,
+  trade: '/trade',
+  auction: '/auction',
   shop: '/shop',
   bank: '/bank',
   myhome: '/my-home',
