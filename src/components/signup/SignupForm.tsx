@@ -2,16 +2,21 @@
 import { useId, useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
+import { signup } from '@/api/auth';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
 import {
   AGE_OPTIONS,
   LOGIN_ID_PATTERN,
+  NAME_MAX_LENGTH,
   NICKNAME_MAX_LENGTH,
   PASSWORD_PATTERN,
 } from '@/constants/signup';
 import { useDuplicateCheck } from '@/hooks/useDuplicateCheck';
 import type { DuplicateField, DuplicateStatus } from '@/hooks/useDuplicateCheck';
+import { authStore } from '@/stores/authStore';
 
 type SignupType = 'local' | 'social';
 
@@ -43,6 +48,15 @@ const canRequestCheck = (status: DuplicateStatus) => status === 'idle' || status
 
 export default function SignupForm({ type }: SignupFormProps) {
   const isLocal = type === 'local';
+  const router = useRouter();
+
+  const signupMutation = useMutation({
+    mutationFn: signup,
+    onSuccess: ({ accessToken }) => {
+      authStore.getState().setAccessToken(accessToken);
+      router.replace('/');
+    },
+  });
 
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -66,7 +80,7 @@ export default function SignupForm({ type }: SignupFormProps) {
   const isAccountValid =
     loginIdCheck.status === 'available' && isPasswordValid && password === passwordConfirm;
   const isProfileValid = name.trim() !== '' && nicknameCheck.status === 'available' && age !== '';
-  const canSubmit = isProfileValid && (!isLocal || isAccountValid);
+  const canSubmit = isProfileValid && (!isLocal || isAccountValid) && !signupMutation.isPending;
 
   const loginIdMessage: FieldMessage | undefined = isLoginIdInvalid
     ? { text: '4~20자의 영문, 숫자로 입력해 주세요', tone: 'error' }
@@ -79,10 +93,15 @@ export default function SignupForm({ type }: SignupFormProps) {
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
-    // TODO(API 연동) 전송 값: loginId, password, nickname(trimmedNickname), age(Number), gender
-    // 명세와 차이: name은 명세에 없어 전송하지 않음, gender는 명세상 필수지만 아직 입력 UI 없음
-    // local: 회원가입 요청 → 로그인 화면으로 이동
-    // social: 임시 가입 토큰과 함께 추가 정보 전송 → 토큰 저장 → 광장으로 이동
+    // TODO(API 연동) social: 임시 가입 토큰과 함께 추가 정보 전송 → 토큰 저장 → 광장으로 이동
+    if (!isLocal) return;
+    signupMutation.mutate({
+      loginId,
+      password,
+      nickname: trimmedNickname,
+      age: Number(age),
+      name: name.trim(),
+    });
   };
 
   return (
@@ -158,6 +177,7 @@ export default function SignupForm({ type }: SignupFormProps) {
             aria-label="이름"
             placeholder="이름"
             autoComplete="name"
+            maxLength={NAME_MAX_LENGTH}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -207,9 +227,16 @@ export default function SignupForm({ type }: SignupFormProps) {
           </label>
         </div>
 
-        <Button type="submit" variant="bank" size="empty" disabled={!canSubmit}>
-          회원가입
-        </Button>
+        <div className="flex w-full flex-col items-center gap-2">
+          <Button type="submit" variant="bank" size="empty" disabled={!canSubmit}>
+            {signupMutation.isPending ? '가입 중' : '회원가입'}
+          </Button>
+          {signupMutation.error && (
+            <p role="alert" className="text-sm text-red">
+              {signupMutation.error.message}
+            </p>
+          )}
+        </div>
       </form>
     </section>
   );
