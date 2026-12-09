@@ -6,6 +6,7 @@ export const LOGIN_ID_PATTERN = /^[A-Za-z0-9]{4,20}$/;
 
 // 앞뒤 공백을 뺀 길이 기준
 export const NICKNAME_MAX_LENGTH = 10;
+export const NAME_MAX_LENGTH = 20;
 
 // TODO: 특수문자 범위 키보드 특수문자로 제한(임시). 서버와 범위 확인 필요
 const PASSWORD_SPECIAL_CHARS = '!@#$%^&*()_+-=[]{};\':"\\|,.<>/?`~';

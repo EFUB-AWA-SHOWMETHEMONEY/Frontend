@@ -1,6 +1,15 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApiResponse } from '../src/types/api';
+import type {
+  AuthTokenResponse,
+  LoginRequest,
+  ReissueResponse,
+  SignupRequest,
+  SocialLoginRequest,
+  SocialSignupRequest,
+} from '../src/types/auth';
+import type { NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -76,6 +85,15 @@ function nextSeq(memberId: number) {
 
 const memberIds = new Map<string, number>();
 let nextMemberId = 1001; // 봇 1-3, 유저 1001-
+const accounts = new Map<string, { password: string; memberId: number; nickname: string }>();
+// 목업: 인가코드 하나를 카카오 계정 하나로 취급
+const socialMembers = new Map<string, { memberId: number; nickname: string }>();
+const REGISTER_TOKEN_PREFIX = 'register:';
+// 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
+const refreshTokens = new Map<number, { token: string; nickname: string }>();
+let refreshSeq = 0;
+// 이 값을 액세스 토큰으로 보내면 만료 응답 (자동 재발급 테스트용)
+const EXPIRED_ACCESS_TOKEN = 'expired';
 
 let messageSeq = 0;
 
@@ -405,10 +423,24 @@ setInterval(() => {
   });
 }, 8000);
 
+// 대소문자만 다른 닉네임도 중복, 만료 테스트용 토큰 값은 닉네임으로 사용 불가
+function isNicknameTaken(nickname: string) {
+  const target = nickname.toLowerCase();
+  return (
+    target === EXPIRED_ACCESS_TOKEN ||
+    [...memberIds.keys()].some((name) => name.toLowerCase() === target) ||
+    bots.some((bot) => bot.nickname.toLowerCase() === target)
+  );
+}
+
 // 서버 실행
 const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // withCredentials 요청은 * 대신 요청 origin을 그대로 허용해야 함
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
 
   const sendJson = (status: number, body: ApiResponse<unknown>) => {
@@ -416,11 +448,56 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(body));
   };
 
-  if (req.method === 'GET' && req.url === '/api/plaza/participants') {
-    // 목업: Bearer ~ 만 있으면 통과
-    if (!req.headers.authorization?.startsWith('Bearer ')) {
-      return sendJson(401, { success: false, data: null, message: '로그인이 필요합니다.' });
+  // 목업: Bearer ~ 만 있으면 통과. 통과하면 토큰(=닉네임), 실패하면 401 응답 후 null
+  const authenticate = (): string | null => {
+    const auth = req.headers.authorization;
+    if (!auth?.startsWith('Bearer ')) {
+      sendJson(401, {
+        success: false,
+        errorCode: 'ACCESS_TOKEN_REQUIRED',
+        data: null,
+        message: 'Access Token이 필요합니다.',
+      });
+      return null;
     }
+    let token: string;
+    try {
+      token = decodeURIComponent(auth.slice('Bearer '.length));
+    } catch {
+      sendJson(401, {
+        success: false,
+        errorCode: 'INVALID_ACCESS_TOKEN',
+        data: null,
+        message: '유효하지 않은 Access Token입니다.',
+      });
+      return null;
+    }
+    if (token === EXPIRED_ACCESS_TOKEN) {
+      sendJson(401, {
+        success: false,
+        errorCode: 'EXPIRED_ACCESS_TOKEN',
+        data: null,
+        message: '만료된 Access Token입니다.',
+      });
+      return null;
+    }
+    return token;
+  };
+
+  if (req.method === 'POST' && req.url === '/api/auth/logout') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId !== undefined) refreshTokens.delete(memberId);
+    res.setHeader(
+      'Set-Cookie',
+      'refreshToken=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    );
+    return sendJson(200, { success: true, data: null, message: '로그아웃 요청이 성공했습니다.' });
+  }
+
+  if (req.method === 'GET' && req.url === '/api/plaza/participants') {
+    if (authenticate() === null) return;
     const list = [...participants.values()];
     const snapshot: PlazaSnapshot = {
       snapshotAt: Date.now(),
@@ -431,6 +508,266 @@ const server = http.createServer((req, res) => {
       success: true,
       data: snapshot,
       message: '광장 참여자 조회 요청이 성공했습니다.',
+    });
+  }
+
+  const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === 'GET' && pathname === '/api/members/nickname-check') {
+    const nickname = searchParams.get('nickname') ?? '';
+    if (nickname.trim() === '' || nickname.length > 10) {
+      return sendJson(400, {
+        success: false,
+        errorCode: 'BAD_REQUEST',
+        data: null,
+        message: '잘못된 요청입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: { isDuplicated: isNicknameTaken(nickname) } satisfies NicknameCheckResponse,
+      message: '닉네임 중복확인 요청이 성공했습니다.',
+    });
+  }
+
+  const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+  const readJson = <T>(handle: (body: { [K in keyof T]?: unknown }) => void) => {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', () => {
+      let body: unknown;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = null;
+      }
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: '잘못된 요청입니다.',
+        });
+      }
+      handle(body);
+    });
+  };
+
+  const sendAuthToken = (
+    status: number,
+    memberId: number,
+    nickname: string,
+    message: string,
+    extra: Record<string, unknown> = {},
+  ) => {
+    sendJson(status, {
+      success: true,
+      data: {
+        ...extra,
+        memberId,
+        nickname,
+        ...issueTokens(memberId, nickname),
+      } satisfies AuthTokenResponse,
+      message,
+    });
+  };
+
+  // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
+  const issueTokens = (memberId: number, nickname: string): ReissueResponse => {
+    const refreshToken = `refresh-${memberId}-${++refreshSeq}`;
+    refreshTokens.set(memberId, { token: refreshToken, nickname });
+    res.setHeader(
+      'Set-Cookie',
+      `refreshToken=${refreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600`,
+    );
+    const expiresIn = 3600;
+    return {
+      accessToken: nickname,
+      expiresIn,
+      expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
+    };
+  };
+
+  if (req.method === 'POST' && req.url === '/api/auth/reissue') {
+    const refreshToken = req.headers.cookie?.match(/(?:^|;\s*)refreshToken=([^;]+)/)?.[1];
+    if (!refreshToken) {
+      return sendJson(401, {
+        success: false,
+        errorCode: 'REFRESH_TOKEN_REQUIRED',
+        data: null,
+        message: 'Refresh Token이 필요합니다.',
+      });
+    }
+    const memberId = Number(refreshToken.split('-')[1]);
+    const saved = refreshTokens.get(memberId);
+    // 회전으로 폐기됐거나 다른 기기 로그인으로 덮어쓴 토큰 포함
+    if (!saved || saved.token !== refreshToken) {
+      return sendJson(401, {
+        success: false,
+        errorCode: 'INVALID_REFRESH_TOKEN',
+        data: null,
+        message: '유효하지 않은 Refresh Token입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: issueTokens(memberId, saved.nickname),
+      message: '토큰 재발급 요청이 성공했습니다.',
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/login') {
+    return readJson<LoginRequest>(({ loginId, password }) => {
+      if (!isText(loginId) || !isText(password)) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !isText(loginId)
+            ? 'loginId: 아이디는 필수입니다.'
+            : 'password: 비밀번호는 필수입니다.',
+        });
+      }
+      const account = accounts.get(loginId.toLowerCase());
+      if (!account || account.password !== password) {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_CREDENTIALS',
+          data: null,
+          message: '아이디 또는 비밀번호가 올바르지 않습니다.',
+        });
+      }
+      sendAuthToken(200, account.memberId, account.nickname, '로그인 요청이 성공했습니다.');
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/social/login') {
+    return readJson<SocialLoginRequest>(({ provider, authorizationCode }) => {
+      if (!isText(provider) || !isText(authorizationCode)) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !isText(provider)
+            ? 'provider: 소셜 로그인 구분은 필수입니다.'
+            : 'authorizationCode: 인가코드는 필수입니다.',
+        });
+      }
+      if (provider !== 'KAKAO') {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'UNSUPPORTED_PROVIDER',
+          data: null,
+          message: '지원하지 않는 소셜 로그인입니다.',
+        });
+      }
+      if (authorizationCode === 'invalid') {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_AUTHORIZATION_CODE',
+          data: null,
+          message: '유효하지 않은 인가코드입니다.',
+        });
+      }
+      const member = socialMembers.get(authorizationCode);
+      if (member) {
+        return sendAuthToken(
+          200,
+          member.memberId,
+          member.nickname,
+          '소셜 로그인 요청이 성공했습니다.',
+          {
+            isNewUser: false,
+          },
+        );
+      }
+      sendJson(200, {
+        success: true,
+        data: { isNewUser: true, registerToken: `${REGISTER_TOKEN_PREFIX}${authorizationCode}` },
+        message: '소셜 로그인 요청이 성공했습니다.',
+      });
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/social/signup') {
+    return readJson<SocialSignupRequest>(({ registerToken, nickname }) => {
+      if (!isText(registerToken) || !isText(nickname)) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !isText(registerToken)
+            ? 'registerToken: 가입 토큰은 필수입니다.'
+            : 'nickname: 닉네임은 필수입니다.',
+        });
+      }
+      if (!registerToken.startsWith(REGISTER_TOKEN_PREFIX)) {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_REGISTER_TOKEN',
+          data: null,
+          message: '유효하지 않거나 만료된 가입 토큰입니다.',
+        });
+      }
+      const socialId = registerToken.slice(REGISTER_TOKEN_PREFIX.length);
+      if (socialMembers.has(socialId)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'ALREADY_REGISTERED',
+          data: null,
+          message: '이미 가입된 소셜 계정입니다.',
+        });
+      }
+      if (isNicknameTaken(nickname)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+      const memberId = nextMemberId++;
+      memberIds.set(nickname, memberId);
+      socialMembers.set(socialId, { memberId, nickname });
+      sendAuthToken(201, memberId, nickname, '소셜 회원가입 요청이 성공했습니다.');
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/signup') {
+    return readJson<SignupRequest>(({ loginId, password = '', nickname }) => {
+      if (!isText(loginId) || !isText(nickname) || typeof password !== 'string') {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !isText(loginId)
+            ? 'loginId: 아이디는 필수입니다.'
+            : !isText(nickname)
+              ? 'nickname: 닉네임은 필수입니다.'
+              : 'password: 비밀번호는 문자열이어야 합니다.',
+        });
+      }
+      if (accounts.has(loginId.toLowerCase())) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_LOGIN_ID',
+          data: null,
+          message: '이미 사용 중인 아이디입니다.',
+        });
+      }
+      if (isNicknameTaken(nickname)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+
+      const memberId = nextMemberId++;
+      memberIds.set(nickname, memberId);
+      accounts.set(loginId.toLowerCase(), { password, memberId, nickname });
+      sendAuthToken(201, memberId, nickname, '회원가입 요청이 성공했습니다.');
     });
   }
   res.writeHead(404).end();

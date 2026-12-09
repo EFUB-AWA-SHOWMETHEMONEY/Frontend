@@ -1,10 +1,11 @@
 'use client';
 import { Client } from '@stomp/stompjs';
-import { createContext, useEffect, useState } from 'react';
+import { createContext, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { expireSession, reissueAccessToken } from '@/api/client';
 import { authStore } from '@/stores/authStore';
 import { getAccessToken } from '@/utils/token';
-import type { SocketError } from '@/types/socket';
+import type { SocketError, SocketErrorCode } from '@/types/socket';
 
 interface StompContextValue {
   client: Client | null;
@@ -20,11 +21,19 @@ interface StompProviderProps {
 const IS_DEV = process.env.NODE_ENV === 'development';
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || (IS_DEV ? 'ws://localhost:4000/ws' : null);
 
+// 다시 연결해도 해결되지 않는 인증 에러라 로그인부터 다시 하도록 안내
+const RELOGIN_ERROR_CODES: SocketErrorCode[] = [
+  'INVALID_STOMP_AUTH_HEADER',
+  'INVALID_AUTH_TOKEN',
+  'MEMBER_NOT_FOUND',
+];
+
 // 앱 전체에 STOMP 연결을 1개만 만들어 공유
 export default function StompProvider({ children }: StompProviderProps) {
   const [client, setClient] = useState<Client | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const accessToken = useStore(authStore, (state) => state.accessToken);
+  const reissuedSinceConnect = useRef(false);
 
   useEffect(() => {
     // 서버 주소와 인증 토큰이 모두 준비된 경우에만 연결
@@ -44,6 +53,7 @@ export default function StompProvider({ children }: StompProviderProps) {
 
       onConnect: () => {
         if (!active) return;
+        reissuedSinceConnect.current = false;
         setClient(stompClient);
         setIsConnected(true);
       },
@@ -63,11 +73,14 @@ export default function StompProvider({ children }: StompProviderProps) {
         void stompClient.deactivate();
 
         if (error?.errorCode === 'EXPIRED_AUTH_TOKEN') {
-          // TODO: 토큰 재발급 API가 생기면 재발급 후 stompClient.activate()로 다시 연결
-          //       (beforeConnect가 새 토큰을 읽어 보냄)
+          if (reissuedSinceConnect.current) return;
+          reissuedSinceConnect.current = true;
+          reissueAccessToken().catch((e: unknown) => console.error('[STOMP] 토큰 재발급 실패:', e));
           return;
         }
-        // TODO: 로그인 기능이 생기면 로그인 페이지로 이동
+        if (error && RELOGIN_ERROR_CODES.includes(error.errorCode)) {
+          expireSession('로그인 정보를 확인할 수 없어요. 다시 로그인해 주세요.');
+        }
       },
     });
 
