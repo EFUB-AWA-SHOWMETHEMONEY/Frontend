@@ -15,8 +15,12 @@ import {
   NICKNAME_MAX_LENGTH,
   PASSWORD_PATTERN,
 } from '@/constants/signup';
-import { useNicknameCheck } from '@/hooks/useNicknameCheck';
-import type { NicknameCheckStatus } from '@/hooks/useNicknameCheck';
+import DuplicateCheckButton from '@/components/common/DuplicateCheckButton';
+import {
+  NICKNAME_CHECK_MESSAGES,
+  canRequestNicknameCheck,
+  useNicknameCheck,
+} from '@/hooks/useNicknameCheck';
 import { authStore } from '@/stores/authStore';
 import type { SignupRequest, SocialSignupRequest } from '@/types/auth';
 import { clearRegisterToken, getRegisterToken, setLoginNotice } from '@/utils/socialAuth';
@@ -33,21 +37,12 @@ interface FieldMessage {
   tone: 'success' | 'error';
 }
 
-const NICKNAME_CHECK_MESSAGES: Partial<Record<NicknameCheckStatus, FieldMessage>> = {
-  available: { text: '사용 가능한 닉네임이에요', tone: 'success' },
-  taken: { text: '이미 사용 중인 닉네임이에요', tone: 'error' },
-  error: { text: '중복확인에 실패했어요. 다시 시도해 주세요', tone: 'error' },
-};
-
 const FIELD_ERROR_CODES = ['DUPLICATE_LOGIN_ID', 'DUPLICATE_NICKNAME'];
 
 const RESTART_SOCIAL_LOGIN_CODES = ['INVALID_REGISTER_TOKEN', 'ALREADY_REGISTERED'];
 
 const requestSignup = (request: SignupRequest | SocialSignupRequest) =>
   'registerToken' in request ? socialSignup(request) : signup(request);
-
-// 처음 확인하거나, 실패한 뒤 다시 시도할 때만 중복확인 가능
-const canRequestCheck = (status: NicknameCheckStatus) => status === 'idle' || status === 'error';
 
 export default function SignupForm({ type }: SignupFormProps) {
   const isLocal = type === 'local';
@@ -214,7 +209,9 @@ export default function SignupForm({ type }: SignupFormProps) {
                   <DuplicateCheckButton
                     label="닉네임 중복확인"
                     pending={nicknameCheck.status === 'pending'}
-                    disabled={!isNicknameFormatValid || !canRequestCheck(nicknameCheck.status)}
+                    disabled={
+                      !isNicknameFormatValid || !canRequestNicknameCheck(nicknameCheck.status)
+                    }
                     onClick={nicknameCheck.check}
                   />
                 }
@@ -290,30 +287,5 @@ function Field({
         {message?.text}
       </p>
     </div>
-  );
-}
-
-function DuplicateCheckButton({
-  label,
-  pending,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  pending: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-busy={pending}
-      disabled={disabled}
-      onClick={onClick}
-      className="shrink-0 rounded-[20px] bg-brown-dark px-3 py-1 text-[20px] text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brown-dark enabled:cursor-pointer disabled:cursor-not-allowed disabled:bg-brown-muted"
-    >
-      {pending ? '확인 중' : '중복확인'}
-    </button>
   );
 }

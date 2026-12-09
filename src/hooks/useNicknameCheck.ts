@@ -3,6 +3,17 @@ import { checkNickname } from '@/api/member';
 
 export type NicknameCheckStatus = 'idle' | 'pending' | 'available' | 'taken' | 'error';
 
+export const NICKNAME_CHECK_MESSAGES: Partial<
+  Record<NicknameCheckStatus, { text: string; tone: 'success' | 'error' }>
+> = {
+  available: { text: '사용 가능한 닉네임이에요', tone: 'success' },
+  taken: { text: '이미 사용 중인 닉네임이에요', tone: 'error' },
+  error: { text: '중복확인에 실패했어요. 다시 시도해 주세요', tone: 'error' },
+};
+
+export const canRequestNicknameCheck = (status: NicknameCheckStatus) =>
+  status === 'idle' || status === 'error';
+
 interface CheckResult {
   value: string;
   status: Exclude<NicknameCheckStatus, 'idle'>;
