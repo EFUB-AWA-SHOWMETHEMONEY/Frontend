@@ -1,38 +1,40 @@
-import Image from 'next/image';
 import { memo } from 'react';
-import { PLAYER_SPRITE } from '@/constants/plaza';
+import Character from '@/components/common/Character';
+import {
+  SPRITE_ANCHOR,
+  SPRITE_FRAME,
+  type CharacterItemKey,
+  type Species,
+} from '@/constants/character';
 import type { PlazaParticipant } from '@/types/socket';
+import { getCharacterTop, getItemKey, getSpecies } from '@/utils/character';
 import { px } from '@/utils/plaza';
 
 interface CharacterBodyProps {
   nickname: string;
+  species: Species;
+  item?: CharacterItemKey | null;
   isMe?: boolean;
   nicknameColor?: string;
 }
 
 export function CharacterBody({
   nickname,
+  species,
+  item = null,
   isMe = false,
   nicknameColor = 'text-white',
 }: CharacterBodyProps) {
+  const labelBottom = SPRITE_FRAME.h - getCharacterTop(species, 'down', item) + 1;
   return (
-    <div className="absolute bottom-0 left-0 -translate-x-1/2">
+    <div className="absolute" style={{ left: px(-SPRITE_ANCHOR.x), top: px(-SPRITE_ANCHOR.y) }}>
       <span
-        className={`absolute bottom-full left-1/2 mb-[calc(2px*var(--s))] -translate-x-1/2 rounded-full bg-brown-dark/80 px-[calc(3.5px*var(--s))] py-[calc(1px*var(--s))] leading-tight whitespace-nowrap ${nicknameColor}`}
-        style={{ fontSize: px(4) }}
+        className={`absolute left-1/2 -translate-x-1/2 rounded-full bg-brown-dark/80 px-[calc(3.5px*var(--s))] py-[calc(1px*var(--s))] leading-tight whitespace-nowrap ${nicknameColor}`}
+        style={{ bottom: px(labelBottom), fontSize: px(4) }}
       >
         {nickname}
       </span>
-      <Image
-        src="/assets/ui/avatar-tiger.svg"
-        alt={isMe ? '내 캐릭터' : `${nickname} 캐릭터`}
-        width={PLAYER_SPRITE.w}
-        height={PLAYER_SPRITE.h}
-        unoptimized
-        draggable={false}
-        className="block max-w-none"
-        style={{ width: px(PLAYER_SPRITE.w), height: px(PLAYER_SPRITE.h) }}
-      />
+      <Character species={species} item={item} label={isMe ? '내 캐릭터' : `${nickname} 캐릭터`} />
     </div>
   );
 }
@@ -47,7 +49,11 @@ export const RemoteCharacter = memo(function RemoteCharacter({
       className="pointer-events-none absolute transition-[left,top] duration-[120ms] ease-linear"
       style={{ left: px(participant.x), top: px(participant.y), zIndex: participant.y }}
     >
-      <CharacterBody nickname={participant.nickname} />
+      <CharacterBody
+        nickname={participant.nickname}
+        species={getSpecies(participant.memberId)}
+        item={getItemKey(participant.equippedItem)}
+      />
     </div>
   );
 });

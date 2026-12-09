@@ -54,7 +54,6 @@ export const PLAZA_BLOCKED: PlazaRect[] = [
 
 export const PLAYER_SPEED = 70;
 export const PLAYER_FOOT = { w: 8, h: 3 };
-export const PLAYER_SPRITE = { w: 16, h: 16 };
 export const ENTRANCE_RADIUS = 7;
 export const PLAZA_SPAWN_ID = 'plaza_in';
 export const CHAT_MAX_LENGTH = 100;

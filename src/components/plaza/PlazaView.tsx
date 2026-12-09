@@ -18,6 +18,7 @@ import { usePlazaSocket } from '@/hooks/usePlazaSocket';
 import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
+import { getItemKey, getSpecies } from '@/utils/character';
 import { getNicknameColor, px } from '@/utils/plaza';
 
 const WELCOME_DURATION_MS = 3000;
@@ -124,6 +125,8 @@ export default function PlazaView() {
         >
           <CharacterBody
             nickname={nickname}
+            species={getSpecies(myMemberId)}
+            item={getItemKey(myMemberId === null ? null : participants[myMemberId]?.equippedItem)}
             isMe
             nicknameColor={myMemberId === null ? undefined : getNicknameColor(myMemberId)}
           />
