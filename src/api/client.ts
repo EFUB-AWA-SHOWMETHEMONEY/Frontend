@@ -53,10 +53,18 @@ function toApiError(error: unknown): unknown {
 
 const bearer = (token: string) => `Bearer ${encodeURIComponent(token)}`;
 
-let onSessionExpired = () => {};
+type SessionExpiredHandler = (message?: string) => void;
 
-export function setSessionExpiredHandler(handler: () => void) {
+let onSessionExpired: SessionExpiredHandler = () => {};
+
+export function setSessionExpiredHandler(handler: SessionExpiredHandler) {
   onSessionExpired = handler;
+}
+
+// 토큰을 지우고 다시 로그인하도록 안내
+export function expireSession(message?: string) {
+  authStore.getState().clearAccessToken();
+  onSessionExpired(message);
 }
 
 const reissueClient = axios.create({ baseURL: API_URL, withCredentials: true });
@@ -85,10 +93,7 @@ export function reissueAccessToken(): Promise<void> {
     .catch((error: unknown) => {
       const apiError = toApiError(error);
       // 네트워크 오류 등은 로그인 유지, Refresh Token 자체가 거절된 경우만 로그아웃
-      if (apiError instanceof ApiError && apiError.status === 401) {
-        authStore.getState().clearAccessToken();
-        onSessionExpired();
-      }
+      if (apiError instanceof ApiError && apiError.status === 401) expireSession();
       throw apiError;
     })
     .finally(() => {

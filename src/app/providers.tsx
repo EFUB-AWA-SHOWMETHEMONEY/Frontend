@@ -20,8 +20,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    setSessionExpiredHandler(() => {
-      setLoginNotice('로그인이 만료되었어요. 다시 로그인해 주세요.');
+    setSessionExpiredHandler((message = '로그인이 만료되었어요. 다시 로그인해 주세요.') => {
+      setLoginNotice(message);
       router.replace('/login');
     });
   }, [router]);
