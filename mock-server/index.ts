@@ -459,7 +459,18 @@ const server = http.createServer((req, res) => {
       });
       return null;
     }
-    const token = decodeURIComponent(auth.slice('Bearer '.length));
+    let token: string;
+    try {
+      token = decodeURIComponent(auth.slice('Bearer '.length));
+    } catch {
+      sendJson(401, {
+        success: false,
+        errorCode: 'INVALID_ACCESS_TOKEN',
+        data: null,
+        message: '유효하지 않은 Access Token입니다.',
+      });
+      return null;
+    }
     if (token === EXPIRED_ACCESS_TOKEN) {
       sendJson(401, {
         success: false,

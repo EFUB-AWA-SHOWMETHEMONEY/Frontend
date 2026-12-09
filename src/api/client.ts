@@ -63,13 +63,25 @@ const reissueClient = axios.create({ baseURL: API_URL, withCredentials: true });
 
 let reissuing: Promise<void> | null = null;
 
+// 같은 브라우저의 다른 탭과도 재발급이 겹치지 않도록 Web Locks로 순서대로 실행
+async function runExclusive(task: () => Promise<void>): Promise<void> {
+  if (typeof navigator === 'undefined' || !('locks' in navigator)) return task();
+  await navigator.locks.request('moamoa-reissue', task);
+}
+
 export function reissueAccessToken(): Promise<void> {
-  reissuing ??= reissueClient
-    .post<ApiResponse<ReissueResponse>>('/api/auth/reissue')
-    .then(({ data: body }) => {
-      if (!body.success) throw new ApiError(200, body.errorCode, body.message);
-      authStore.getState().setAccessToken(body.data.accessToken);
-    })
+  const expiredToken = getAccessToken();
+  reissuing ??= runExclusive(async () => {
+    // 기다리는 사이 다른 탭이 재발급했다면 저장된 새 토큰을 그대로 사용
+    await authStore.persist.rehydrate();
+    const latestToken = getAccessToken();
+    if (latestToken && latestToken !== expiredToken) return;
+
+    const { data: body } =
+      await reissueClient.post<ApiResponse<ReissueResponse>>('/api/auth/reissue');
+    if (!body.success) throw new ApiError(200, body.errorCode, body.message);
+    authStore.getState().setAccessToken(body.data.accessToken);
+  })
     .catch((error: unknown) => {
       const apiError = toApiError(error);
       // 네트워크 오류 등은 로그인 유지, Refresh Token 자체가 거절된 경우만 로그아웃

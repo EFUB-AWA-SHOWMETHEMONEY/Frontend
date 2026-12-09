@@ -16,7 +16,7 @@ export default function AuthGuard({ allow, children }: AuthGuardProps) {
   const router = useRouter();
   const token = useSyncExternalStore(subscribe, getToken, getServerToken);
   const isLoggedIn = token === undefined ? undefined : token !== null;
-  const allowed = allow === 'member' ? isLoggedIn === true : isLoggedIn === false;
+  const allowed = allow === 'member' ? isLoggedIn === true : isLoggedIn !== true;
 
   useEffect(() => {
     if (isLoggedIn === undefined || allowed) return;

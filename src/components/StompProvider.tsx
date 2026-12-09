@@ -1,6 +1,6 @@
 'use client';
 import { Client } from '@stomp/stompjs';
-import { createContext, useEffect, useState } from 'react';
+import { createContext, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { reissueAccessToken } from '@/api/client';
 import { authStore } from '@/stores/authStore';
@@ -26,6 +26,7 @@ export default function StompProvider({ children }: StompProviderProps) {
   const [client, setClient] = useState<Client | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const accessToken = useStore(authStore, (state) => state.accessToken);
+  const reissuedSinceConnect = useRef(false);
 
   useEffect(() => {
     // 서버 주소와 인증 토큰이 모두 준비된 경우에만 연결
@@ -45,6 +46,7 @@ export default function StompProvider({ children }: StompProviderProps) {
 
       onConnect: () => {
         if (!active) return;
+        reissuedSinceConnect.current = false;
         setClient(stompClient);
         setIsConnected(true);
       },
@@ -64,6 +66,8 @@ export default function StompProvider({ children }: StompProviderProps) {
         void stompClient.deactivate();
 
         if (error?.errorCode === 'EXPIRED_AUTH_TOKEN') {
+          if (reissuedSinceConnect.current) return;
+          reissuedSinceConnect.current = true;
           reissueAccessToken().catch((e: unknown) => console.error('[STOMP] 토큰 재발급 실패:', e));
           return;
         }
