@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -9,6 +9,7 @@ import { login } from '@/api/auth';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
 import { authStore } from '@/stores/authStore';
+import { clearLoginNotice, getKakaoAuthorizeUrl, getLoginNotice } from '@/utils/socialAuth';
 
 const LOGIN_MENUS = [
   { label: '아이디 찾기' },
@@ -19,7 +20,7 @@ const LOGIN_MENUS = [
 export default function LoginForm() {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(() => getLoginNotice() ?? '');
   const router = useRouter();
 
   const loginMutation = useMutation({
@@ -40,8 +41,15 @@ export default function LoginForm() {
     loginMutation.mutate({ loginId: loginId.trim(), password });
   };
 
+  useEffect(clearLoginNotice, []);
+
   const handleKakaoLogin = () => {
-    // TODO(API 연동): 카카오 로그인
+    const url = getKakaoAuthorizeUrl();
+    if (!url) {
+      setErrorMessage('카카오 로그인을 사용할 수 없어요.');
+      return;
+    }
+    window.location.assign(url);
   };
 
   return (

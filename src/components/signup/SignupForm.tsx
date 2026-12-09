@@ -1,10 +1,10 @@
 'use client';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
-import { signup } from '@/api/auth';
+import { signup, socialSignup } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
@@ -18,6 +18,8 @@ import {
 import { useNicknameCheck } from '@/hooks/useNicknameCheck';
 import type { NicknameCheckStatus } from '@/hooks/useNicknameCheck';
 import { authStore } from '@/stores/authStore';
+import type { SignupRequest, SocialSignupRequest } from '@/types/auth';
+import { clearRegisterToken, getRegisterToken, setLoginNotice } from '@/utils/socialAuth';
 
 type SignupType = 'local' | 'social';
 
@@ -39,6 +41,11 @@ const NICKNAME_CHECK_MESSAGES: Partial<Record<NicknameCheckStatus, FieldMessage>
 
 const FIELD_ERROR_CODES = ['DUPLICATE_LOGIN_ID', 'DUPLICATE_NICKNAME'];
 
+const RESTART_SOCIAL_LOGIN_CODES = ['INVALID_REGISTER_TOKEN', 'ALREADY_REGISTERED'];
+
+const requestSignup = (request: SignupRequest | SocialSignupRequest) =>
+  'registerToken' in request ? socialSignup(request) : signup(request);
+
 // 처음 확인하거나, 실패한 뒤 다시 시도할 때만 중복확인 가능
 const canRequestCheck = (status: NicknameCheckStatus) => status === 'idle' || status === 'error';
 
@@ -58,21 +65,34 @@ export default function SignupForm({ type }: SignupFormProps) {
   const trimmedNickname = nickname.trim();
   const nicknameCheck = useNicknameCheck(trimmedNickname);
 
+  useEffect(() => {
+    if (!isLocal && !getRegisterToken()) router.replace('/login');
+  }, [isLocal, router]);
+
   const signupMutation = useMutation({
-    mutationFn: signup,
+    mutationFn: requestSignup,
     onSuccess: ({ accessToken }) => {
+      clearRegisterToken();
       authStore.getState().setAccessToken(accessToken);
       router.replace('/');
     },
     onError: (error, request) => {
       if (!(error instanceof ApiError)) return;
-      if (error.errorCode === 'DUPLICATE_LOGIN_ID') setTakenLoginId(request.loginId);
+      if (RESTART_SOCIAL_LOGIN_CODES.includes(error.errorCode)) {
+        clearRegisterToken();
+        setLoginNotice(error.message);
+        router.replace('/login');
+        return;
+      }
+      if (error.errorCode === 'DUPLICATE_LOGIN_ID' && 'loginId' in request) {
+        setTakenLoginId(request.loginId);
+      }
       if (error.errorCode === 'DUPLICATE_NICKNAME') nicknameCheck.markTaken(request.nickname);
     },
   });
   const submitError =
     signupMutation.error instanceof ApiError &&
-    FIELD_ERROR_CODES.includes(signupMutation.error.errorCode)
+    [...FIELD_ERROR_CODES, ...RESTART_SOCIAL_LOGIN_CODES].includes(signupMutation.error.errorCode)
       ? null
       : signupMutation.error;
 
@@ -104,15 +124,12 @@ export default function SignupForm({ type }: SignupFormProps) {
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
-    // TODO(API 연동) social: 임시 가입 토큰과 함께 추가 정보 전송 → 토큰 저장 → 광장으로 이동
-    if (!isLocal) return;
-    signupMutation.mutate({
-      loginId,
-      password,
-      nickname: trimmedNickname,
-      age: Number(age),
-      name: name.trim(),
-    });
+    const profile = { nickname: trimmedNickname, age: Number(age), name: name.trim() };
+    signupMutation.mutate(
+      isLocal
+        ? { ...profile, loginId, password }
+        : { ...profile, registerToken: getRegisterToken() ?? '' },
+    );
   };
 
   return (

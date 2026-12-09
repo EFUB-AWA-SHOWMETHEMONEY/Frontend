@@ -18,3 +18,20 @@ export interface AuthTokenResponse {
   expiresIn: number;
   expiresAt: string;
 }
+
+export type SocialProvider = 'KAKAO';
+
+export interface SocialLoginRequest {
+  provider: SocialProvider;
+  authorizationCode: string;
+}
+
+export type SocialLoginResponse =
+  ({ isNewUser: false } & AuthTokenResponse) | { isNewUser: true; registerToken: string };
+
+export interface SocialSignupRequest {
+  registerToken: string;
+  nickname: string;
+  age: number;
+  name: string;
+}
