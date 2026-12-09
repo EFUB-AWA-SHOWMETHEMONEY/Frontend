@@ -3,8 +3,12 @@ import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
+import { login } from '@/api/auth';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
+import { authStore } from '@/stores/authStore';
 
 const LOGIN_MENUS = [
   { label: '아이디 찾기' },
@@ -16,14 +20,24 @@ export default function LoginForm() {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const router = useRouter();
 
-  const canSubmit = loginId.trim() !== '' && password !== '';
+  const loginMutation = useMutation({
+    mutationFn: login,
+    onSuccess: ({ accessToken }) => {
+      authStore.getState().setAccessToken(accessToken);
+      router.replace('/');
+    },
+    onError: (error) => setErrorMessage(error.message),
+  });
+
+  const canSubmit = loginId.trim() !== '' && password !== '' && !loginMutation.isPending;
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
     setErrorMessage('');
-    // TODO(API 연동): 로그인 요청 → 토큰 저장 → 광장으로 이동
+    loginMutation.mutate({ loginId: loginId.trim(), password });
   };
 
   const handleKakaoLogin = () => {
@@ -68,7 +82,7 @@ export default function LoginForm() {
         </div>
 
         <Button type="submit" variant="bank" size="empty" disabled={!canSubmit}>
-          로그인
+          {loginMutation.isPending ? '로그인 중' : '로그인'}
         </Button>
       </form>
 

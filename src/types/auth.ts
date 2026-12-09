@@ -6,6 +6,11 @@ export interface SignupRequest {
   name: string;
 }
 
+export interface LoginRequest {
+  loginId: string;
+  password: string;
+}
+
 export interface AuthTokenResponse {
   memberId: number;
   nickname: string;
