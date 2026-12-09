@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import Badge from '@/components/common/Badge';
 import { NOTIFICATION_BADGES, NOTIFICATION_LABELS } from '@/constants/notification';
@@ -9,11 +9,18 @@ import type { MoaNotification } from '@/types/notification';
 import { formatRelativeTime } from '@/utils/notification';
 import HeaderPanel from './HeaderPanel';
 
+const NOW_REFRESH_MS = 30 * 1000;
+
 export default function NotificationPanel({ onClose }: { onClose: () => void }) {
   const notifications = useStore(notificationStore, (state) => state.notifications);
   const enabled = useStore(notificationStore, (state) => state.enabled);
-  const [openedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const toggleLabelId = useId();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), NOW_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <HeaderPanel title="알림" side="right" onClose={onClose}>
@@ -22,7 +29,7 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
           <li className="m-auto text-xl text-brown-muted">새로운 알림이 없어요</li>
         ) : (
           notifications.map((notification) => (
-            <NotificationCard key={notification.id} notification={notification} now={openedAt} />
+            <NotificationCard key={notification.id} notification={notification} now={now} />
           ))
         )}
       </ul>

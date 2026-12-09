@@ -1,11 +1,12 @@
 'use client';
 import Image from 'next/image';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import NotificationPanel from './NotificationPanel';
 import ProfilePanel from './ProfilePanel';
 import CharacterAvatar from '@/components/common/CharacterAvatar';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { headerPanelStore } from '@/stores/headerPanelStore';
 
 type HeaderPanelKey = 'profile' | 'notification';
 
@@ -20,6 +21,12 @@ export default function Header({ nickname, balance }: HeaderProps) {
   const closePanel = useCallback(() => setOpenPanel(null), []);
   const togglePanel = (panel: HeaderPanelKey) =>
     setOpenPanel((current) => (current === panel ? null : panel));
+
+  useEffect(() => {
+    if (!openPanel) return;
+    headerPanelStore.setState({ isOpen: true });
+    return () => headerPanelStore.setState({ isOpen: false });
+  }, [openPanel]);
 
   return (
     <>

@@ -3,6 +3,7 @@
 import { useEffect, type RefObject } from 'react';
 import { fetchPlazaSnapshot } from '@/api/plaza';
 import useStomp from '@/hooks/useStomp';
+import { myCharacterStore } from '@/stores/myCharacterStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { STOMP_DEST, type MovePayload, type PlazaEvent } from '@/types/socket';
 
@@ -20,6 +21,11 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
     if (!client || !isConnected) return;
     const store = plazaStore.getState();
     const abort = new AbortController();
+    const unsubscribeMyCharacter = plazaStore.subscribe((state) => {
+      if (state.myMemberId === null) return;
+      const me = state.participants[state.myMemberId];
+      if (me) myCharacterStore.getState().save(state.myMemberId, me.equippedItem);
+    });
     let seq = 0;
     let lastSent: { x: number; y: number } | null = null;
     let lastSentAt = 0;
@@ -141,6 +147,7 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
       window.clearInterval(timer);
       window.clearTimeout(syncTimer);
       abort.abort();
+      unsubscribeMyCharacter();
       store.reset();
       try {
         subscription.unsubscribe();
