@@ -71,9 +71,9 @@ export default function SignupForm({ type }: SignupFormProps) {
 
   const signupMutation = useMutation({
     mutationFn: requestSignup,
-    onSuccess: ({ accessToken }) => {
+    onSuccess: ({ accessToken, expiresIn }) => {
       clearRegisterToken();
-      authStore.getState().setAccessToken(accessToken);
+      authStore.getState().setAccessToken(accessToken, expiresIn);
       router.replace('/');
     },
     onError: (error, request) => {

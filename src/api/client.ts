@@ -80,15 +80,15 @@ async function runExclusive(task: () => Promise<void>): Promise<void> {
 export function reissueAccessToken(): Promise<void> {
   const expiredToken = getAccessToken();
   reissuing ??= runExclusive(async () => {
-    // 기다리는 사이 다른 탭이 재발급했다면 저장된 새 토큰을 그대로 사용
+    // 기다리는 사이 다른 탭이 재발급했고 아직 유효하다면 저장된 새 토큰을 그대로 사용
     await authStore.persist.rehydrate();
-    const latestToken = getAccessToken();
-    if (latestToken && latestToken !== expiredToken) return;
+    const { accessToken: latestToken, expiresAt } = authStore.getState();
+    if (latestToken && latestToken !== expiredToken && expiresAt && expiresAt > Date.now()) return;
 
     const { data: body } =
       await reissueClient.post<ApiResponse<ReissueResponse>>('/api/auth/reissue');
     if (!body.success) throw new ApiError(200, body.errorCode, body.message);
-    authStore.getState().setAccessToken(body.data.accessToken);
+    authStore.getState().setAccessToken(body.data.accessToken, body.data.expiresIn);
   })
     .catch((error: unknown) => {
       const apiError = toApiError(error);

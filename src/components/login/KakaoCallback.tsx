@@ -37,7 +37,7 @@ export default function KakaoCallback() {
           router.replace('/signup/social');
           return;
         }
-        authStore.getState().setAccessToken(result.accessToken);
+        authStore.getState().setAccessToken(result.accessToken, result.expiresIn);
         router.replace('/');
       })
       .catch((e: unknown) => failTo(e instanceof Error ? e.message : FAILED_MESSAGE));

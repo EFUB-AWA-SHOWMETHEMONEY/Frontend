@@ -423,10 +423,11 @@ setInterval(() => {
   });
 }, 8000);
 
-// 대소문자만 다른 닉네임도 중복
+// 대소문자만 다른 닉네임도 중복, 만료 테스트용 토큰 값은 닉네임으로 사용 불가
 function isNicknameTaken(nickname: string) {
   const target = nickname.toLowerCase();
   return (
+    target === EXPIRED_ACCESS_TOKEN ||
     [...memberIds.keys()].some((name) => name.toLowerCase() === target) ||
     bots.some((bot) => bot.nickname.toLowerCase() === target)
   );
@@ -528,14 +529,19 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  const readJson = <T>(handle: (body: Partial<T>) => void) => {
+  const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+  const readJson = <T>(handle: (body: { [K in keyof T]?: unknown }) => void) => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
-      let body: Partial<T>;
+      let body: unknown;
       try {
         body = JSON.parse(raw);
       } catch {
+        body = null;
+      }
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
         return sendJson(400, {
           success: false,
           errorCode: 'BAD_REQUEST',
@@ -612,12 +618,14 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && req.url === '/api/auth/login') {
     return readJson<LoginRequest>(({ loginId, password }) => {
-      if (!loginId || !password) {
+      if (!isText(loginId) || !isText(password)) {
         return sendJson(400, {
           success: false,
           errorCode: 'BAD_REQUEST',
           data: null,
-          message: !loginId ? 'loginId: 아이디는 필수입니다.' : 'password: 비밀번호는 필수입니다.',
+          message: !isText(loginId)
+            ? 'loginId: 아이디는 필수입니다.'
+            : 'password: 비밀번호는 필수입니다.',
         });
       }
       const account = accounts.get(loginId.toLowerCase());
@@ -635,12 +643,12 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && req.url === '/api/auth/social/login') {
     return readJson<SocialLoginRequest>(({ provider, authorizationCode }) => {
-      if (!provider || !authorizationCode) {
+      if (!isText(provider) || !isText(authorizationCode)) {
         return sendJson(400, {
           success: false,
           errorCode: 'BAD_REQUEST',
           data: null,
-          message: !provider
+          message: !isText(provider)
             ? 'provider: 소셜 로그인 구분은 필수입니다.'
             : 'authorizationCode: 인가코드는 필수입니다.',
         });
@@ -683,12 +691,12 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && req.url === '/api/auth/social/signup') {
     return readJson<SocialSignupRequest>(({ registerToken, nickname }) => {
-      if (!registerToken || !nickname) {
+      if (!isText(registerToken) || !isText(nickname)) {
         return sendJson(400, {
           success: false,
           errorCode: 'BAD_REQUEST',
           data: null,
-          message: !registerToken
+          message: !isText(registerToken)
             ? 'registerToken: 가입 토큰은 필수입니다.'
             : 'nickname: 닉네임은 필수입니다.',
         });
@@ -727,12 +735,16 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && req.url === '/api/auth/signup') {
     return readJson<SignupRequest>(({ loginId, password = '', nickname }) => {
-      if (!loginId || !nickname) {
+      if (!isText(loginId) || !isText(nickname) || typeof password !== 'string') {
         return sendJson(400, {
           success: false,
           errorCode: 'BAD_REQUEST',
           data: null,
-          message: !loginId ? 'loginId: 아이디는 필수입니다.' : 'nickname: 닉네임은 필수입니다.',
+          message: !isText(loginId)
+            ? 'loginId: 아이디는 필수입니다.'
+            : !isText(nickname)
+              ? 'nickname: 닉네임은 필수입니다.'
+              : 'password: 비밀번호는 문자열이어야 합니다.',
         });
       }
       if (accounts.has(loginId.toLowerCase())) {
