@@ -20,6 +20,10 @@ export function socialLogin(body: SocialLoginRequest): Promise<SocialLoginRespon
   return api.post<SocialLoginResponse>('/api/auth/social/login', body);
 }
 
+export function logout(): Promise<null> {
+  return api.post<null>('/api/auth/logout');
+}
+
 export function socialSignup(body: SocialSignupRequest): Promise<AuthTokenResponse> {
   return api.post<AuthTokenResponse>('/api/auth/social/signup', body);
 }

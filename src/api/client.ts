@@ -16,8 +16,7 @@ const API_URL =
 
 const DEFAULT_ERROR_MESSAGE = '요청에 실패했어요. 잠시 후 다시 시도해 주세요.';
 
-// TODO: 백엔드에 Access Token 만료 errorCode 확인 (소켓 명세 기준으로 가정)
-const ACCESS_TOKEN_EXPIRED_CODES = ['EXPIRED_AUTH_TOKEN'];
+const ACCESS_TOKEN_EXPIRED_CODES = ['EXPIRED_ACCESS_TOKEN'];
 
 export class ApiError extends Error {
   readonly status: number;
