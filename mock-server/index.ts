@@ -334,13 +334,19 @@ const randomPos = () => ({
   y: Math.round(40 + Math.random() * (PLAZA_HEIGHT - 80)),
 });
 
+const BOT_ITEMS = [
+  { itemId: 1, itemImageUrl: '/assets/items/1x/hat-straw.png' },
+  { itemId: 3, itemImageUrl: '/assets/items/1x/glasses-round.png' },
+  { itemId: 5, itemImageUrl: '/assets/items/1x/ribbon-bow.png' },
+];
+
 const bots: Bot[] = ['모아', '아모', '모모'].map((nickname, i) => {
   const pos = randomPos();
   const target = randomPos();
   return {
     memberId: i + 1,
     nickname,
-    equippedItem: null,
+    equippedItem: BOT_ITEMS[i % BOT_ITEMS.length],
     ...pos,
     targetX: target.x,
     targetY: target.y,

@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { createStore } from 'zustand/vanilla';
+import type { Direction } from '@/constants/character';
 import { BUILDING_ROUTES, PLAYER_SPEED, PLAZA_RETURN_KEY } from '@/constants/plaza';
+import { getFacing } from '@/utils/character';
 import { findEntranceAt, getSpawnPoint, moveWithCollision } from '@/utils/plaza';
 
 const KEY_DIRECTIONS: Record<string, [number, number]> = {
@@ -15,6 +18,11 @@ const KEY_DIRECTIONS: Record<string, [number, number]> = {
   KeyA: [-1, 0],
   KeyD: [1, 0],
 };
+
+export interface PlayerMotion {
+  direction: Direction;
+  isWalking: boolean;
+}
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -43,6 +51,9 @@ export function usePlayerMovement() {
   const playerRef = useRef<HTMLDivElement>(null);
   const positionRef = useRef({ x: 0, y: 0 });
   const [pendingEntranceId, setPendingEntranceId] = useState<string | null>(null);
+  const [motionStore] = useState(() =>
+    createStore<PlayerMotion>()(() => ({ direction: 'down', isWalking: false })),
+  );
 
   useEffect(() => {
     const pressed = new Set<string>();
@@ -90,6 +101,9 @@ export function usePlayerMovement() {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       if (isTyping(document.activeElement)) pressed.clear();
+      const motion = motionStore.getState();
+      let direction = motion.direction;
+      let isWalking = false;
       if (!leaving) {
         let dx = 0;
         let dy = 0;
@@ -108,10 +122,16 @@ export function usePlayerMovement() {
           const length = Math.hypot(dx, dy);
           const step = PLAYER_SPEED * dt;
           const { x, y } = positionRef.current;
-          positionRef.current = moveWithCollision(x, y, (dx / length) * step, (dy / length) * step);
+          const next = moveWithCollision(x, y, (dx / length) * step, (dy / length) * step);
+          positionRef.current = next;
+          isWalking = next.x !== x || next.y !== y;
+          direction = getFacing(dx, dy, direction);
           render();
           checkEntrance();
         }
+      }
+      if (direction !== motion.direction || isWalking !== motion.isWalking) {
+        motionStore.setState({ direction, isWalking });
       }
       frame = requestAnimationFrame(tick);
     };
@@ -135,7 +155,7 @@ export function usePlayerMovement() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [router]);
+  }, [router, motionStore]);
 
-  return { playerRef, positionRef, pendingEntranceId };
+  return { playerRef, positionRef, pendingEntranceId, motionStore };
 }

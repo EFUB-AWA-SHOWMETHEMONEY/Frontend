@@ -1,0 +1,367 @@
+{
+  "frame": {
+    "w": 16,
+    "h": 24
+  },
+  "anchor": {
+    "x": 8,
+    "y": 23
+  },
+  "sheet": {
+    "rows": ["down", "left", "right", "up"],
+    "cols": ["idle", "walk1", "walk2", "walk3", "walk4"],
+    "fps": 8,
+    "bobY": [0, 0, -1, 0, -1],
+    "walkLoop": [1, 2, 3, 4]
+  },
+  "species": {
+    "tiger": {
+      "earTop": 8,
+      "anchorsByDir": {
+        "down": {
+          "hat": {
+            "x": 8,
+            "y": 11
+          },
+          "glasses": {
+            "x": 8,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 11
+          }
+        },
+        "left": {
+          "hat": {
+            "x": 8,
+            "y": 11
+          },
+          "glasses": {
+            "x": 7,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 4,
+            "y": 11
+          }
+        },
+        "right": {
+          "hat": {
+            "x": 8,
+            "y": 11
+          },
+          "glasses": {
+            "x": 9,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 11
+          }
+        },
+        "up": {
+          "hat": {
+            "x": 8,
+            "y": 11
+          },
+          "glasses": null,
+          "ribbon": {
+            "x": 4,
+            "y": 11
+          }
+        }
+      }
+    },
+    "rabbit": {
+      "earTop": 5,
+      "anchorsByDir": {
+        "down": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 8,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "left": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 7,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        },
+        "right": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 9,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "up": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": null,
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        }
+      }
+    },
+    "mouse": {
+      "earTop": 7,
+      "anchorsByDir": {
+        "down": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 8,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "left": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 7,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        },
+        "right": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 9,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "up": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": null,
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        }
+      }
+    },
+    "dog": {
+      "earTop": 8,
+      "anchorsByDir": {
+        "down": {
+          "hat": {
+            "x": 8,
+            "y": 9
+          },
+          "glasses": {
+            "x": 8,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 9
+          }
+        },
+        "left": {
+          "hat": {
+            "x": 8,
+            "y": 9
+          },
+          "glasses": {
+            "x": 7,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 4,
+            "y": 9
+          }
+        },
+        "right": {
+          "hat": {
+            "x": 8,
+            "y": 9
+          },
+          "glasses": {
+            "x": 9,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 9
+          }
+        },
+        "up": {
+          "hat": {
+            "x": 8,
+            "y": 9
+          },
+          "glasses": null,
+          "ribbon": {
+            "x": 4,
+            "y": 9
+          }
+        }
+      }
+    },
+    "dragon": {
+      "earTop": 7,
+      "anchorsByDir": {
+        "down": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 8,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "left": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 7,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        },
+        "right": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": {
+            "x": 9,
+            "y": 13
+          },
+          "ribbon": {
+            "x": 12,
+            "y": 10
+          }
+        },
+        "up": {
+          "hat": {
+            "x": 8,
+            "y": 10
+          },
+          "glasses": null,
+          "ribbon": {
+            "x": 4,
+            "y": 10
+          }
+        }
+      }
+    }
+  },
+  "directionRules": {
+    "down": "anchors 그대로",
+    "left": "x → 16−x, 안경은 추가로 −1",
+    "right": "안경 x +1",
+    "up": "x → 16−x, 안경 숨김"
+  },
+  "items": {
+    "hat-straw": {
+      "slot": "hat",
+      "name": "밀짚모자",
+      "w": 16,
+      "h": 7,
+      "pivot": {
+        "x": 8,
+        "y": 5
+      }
+    },
+    "hat-crown": {
+      "slot": "hat",
+      "name": "왕관",
+      "w": 12,
+      "h": 7,
+      "pivot": {
+        "x": 6,
+        "y": 6
+      }
+    },
+    "glasses-round": {
+      "slot": "glasses",
+      "name": "동그란 안경",
+      "w": 14,
+      "h": 5,
+      "pivot": {
+        "x": 7,
+        "y": 2
+      }
+    },
+    "glasses-sun": {
+      "slot": "glasses",
+      "name": "선글라스",
+      "w": 14,
+      "h": 4,
+      "pivot": {
+        "x": 7,
+        "y": 1
+      }
+    },
+    "ribbon-bow": {
+      "slot": "ribbon",
+      "name": "나비 리본",
+      "w": 9,
+      "h": 5,
+      "pivot": {
+        "x": 4,
+        "y": 2
+      }
+    }
+  }
+}

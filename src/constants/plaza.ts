@@ -52,9 +52,8 @@ export const PLAZA_BLOCKED: PlazaRect[] = [
   { x: 370, y: 254, w: 6, h: 5 }, // 가로등 4
 ];
 
-export const PLAYER_SPEED = 70;
+export const PLAYER_SPEED = 35;
 export const PLAYER_FOOT = { w: 8, h: 3 };
-export const PLAYER_SPRITE = { w: 16, h: 16 };
 export const ENTRANCE_RADIUS = 7;
 export const PLAZA_SPAWN_ID = 'plaza_in';
 export const CHAT_MAX_LENGTH = 100;

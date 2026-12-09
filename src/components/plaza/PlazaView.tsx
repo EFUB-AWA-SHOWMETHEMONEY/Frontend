@@ -1,9 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
-import { CharacterBody, RemoteCharacter } from '@/components/plaza/PlazaCharacter';
+import { PlayerCharacter, RemoteCharacters } from '@/components/plaza/PlazaCharacter';
 import PlazaChat from '@/components/plaza/PlazaChat';
 import PlazaToast from '@/components/plaza/PlazaToast';
 import {
@@ -18,7 +18,7 @@ import { usePlazaSocket } from '@/hooks/usePlazaSocket';
 import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
-import { getNicknameColor, px } from '@/utils/plaza';
+import { px } from '@/utils/plaza';
 
 const WELCOME_DURATION_MS = 3000;
 
@@ -28,20 +28,13 @@ const BUILDING_LABELS = Object.fromEntries(
 
 export default function PlazaView() {
   const { viewportRef, scale } = usePlazaScale();
-  const { playerRef, positionRef, pendingEntranceId } = usePlayerMovement();
+  const { playerRef, positionRef, pendingEntranceId, motionStore } = usePlayerMovement();
   usePlazaSocket(positionRef);
-  const participants = useStore(plazaStore, (state) => state.participants);
-  const myMemberId = useStore(plazaStore, (state) => state.myMemberId);
-  const fallbackNickname = useStore(memberStore, (state) => state.nickname);
-  const nickname =
-    (myMemberId === null ? undefined : participants[myMemberId]?.nickname) ?? fallbackNickname;
-  const others = useMemo(
-    () =>
-      myMemberId === null
-        ? []
-        : Object.values(participants).filter((p) => p.memberId !== myMemberId),
-    [participants, myMemberId],
+  const myNickname = useStore(plazaStore, (state) =>
+    state.myMemberId === null ? undefined : state.participants[state.myMemberId]?.nickname,
   );
+  const fallbackNickname = useStore(memberStore, (state) => state.nickname);
+  const nickname = myNickname ?? fallbackNickname;
   const [showWelcome, setShowWelcome] = useState(true);
 
   useEffect(() => {
@@ -122,16 +115,10 @@ export default function PlazaView() {
             top: 'calc(var(--y) * var(--s) * 1px)',
           }}
         >
-          <CharacterBody
-            nickname={nickname}
-            isMe
-            nicknameColor={myMemberId === null ? undefined : getNicknameColor(myMemberId)}
-          />
+          <PlayerCharacter motionStore={motionStore} nickname={nickname} />
         </div>
 
-        {others.map((participant) => (
-          <RemoteCharacter key={participant.memberId} participant={participant} />
-        ))}
+        <RemoteCharacters />
       </div>
 
       {toastMessage && <PlazaToast message={toastMessage} />}
