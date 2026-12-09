@@ -2,6 +2,7 @@
 import { Client } from '@stomp/stompjs';
 import { createContext, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
+import { reissueAccessToken } from '@/api/client';
 import { authStore } from '@/stores/authStore';
 import { getAccessToken } from '@/utils/token';
 import type { SocketError } from '@/types/socket';
@@ -63,8 +64,7 @@ export default function StompProvider({ children }: StompProviderProps) {
         void stompClient.deactivate();
 
         if (error?.errorCode === 'EXPIRED_AUTH_TOKEN') {
-          // TODO: 토큰 재발급 API가 생기면 재발급 후 stompClient.activate()로 다시 연결
-          //       (beforeConnect가 새 토큰을 읽어 보냄)
+          reissueAccessToken().catch((e: unknown) => console.error('[STOMP] 토큰 재발급 실패:', e));
           return;
         }
         // TODO: 로그인 기능이 생기면 로그인 페이지로 이동

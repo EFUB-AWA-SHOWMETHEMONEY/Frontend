@@ -11,12 +11,15 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface AuthTokenResponse {
-  memberId: number;
-  nickname: string;
+export interface ReissueResponse {
   accessToken: string;
   expiresIn: number;
   expiresAt: string;
+}
+
+export interface AuthTokenResponse extends ReissueResponse {
+  memberId: number;
+  nickname: string;
 }
 
 export type SocialProvider = 'KAKAO';

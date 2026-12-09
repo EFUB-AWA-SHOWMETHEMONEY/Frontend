@@ -1,12 +1,23 @@
 import axios, { type AxiosRequestConfig } from 'axios';
+import { authStore } from '@/stores/authStore';
 import type { ApiFailure, ApiResponse } from '@/types/api';
+import type { ReissueResponse } from '@/types/auth';
 import { getAccessToken } from '@/utils/token';
+
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    _retried?: boolean;
+  }
+}
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   (process.env.NODE_ENV === 'development' ? 'http://localhost:4000' : '');
 
 const DEFAULT_ERROR_MESSAGE = '요청에 실패했어요. 잠시 후 다시 시도해 주세요.';
+
+// TODO: 백엔드에 Access Token 만료 errorCode 확인 (소켓 명세 기준으로 가정)
+const ACCESS_TOKEN_EXPIRED_CODES = ['EXPIRED_AUTH_TOKEN'];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -29,6 +40,52 @@ function isApiFailure(body: unknown): body is ApiFailure {
   );
 }
 
+function toApiError(error: unknown): unknown {
+  if (axios.isCancel(error) || !axios.isAxiosError(error)) return error;
+
+  const { response } = error;
+  if (!response) return new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요.');
+  if (isApiFailure(response.data)) {
+    const { errorCode, message } = response.data;
+    return new ApiError(response.status, errorCode, message);
+  }
+  return new ApiError(response.status, 'UNKNOWN_ERROR', DEFAULT_ERROR_MESSAGE);
+}
+
+const bearer = (token: string) => `Bearer ${encodeURIComponent(token)}`;
+
+let onSessionExpired = () => {};
+
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler;
+}
+
+const reissueClient = axios.create({ baseURL: API_URL, withCredentials: true });
+
+let reissuing: Promise<void> | null = null;
+
+export function reissueAccessToken(): Promise<void> {
+  reissuing ??= reissueClient
+    .post<ApiResponse<ReissueResponse>>('/api/auth/reissue')
+    .then(({ data: body }) => {
+      if (!body.success) throw new ApiError(200, body.errorCode, body.message);
+      authStore.getState().setAccessToken(body.data.accessToken);
+    })
+    .catch((error: unknown) => {
+      const apiError = toApiError(error);
+      // 네트워크 오류 등은 로그인 유지, Refresh Token 자체가 거절된 경우만 로그아웃
+      if (apiError instanceof ApiError && apiError.status === 401) {
+        authStore.getState().clearAccessToken();
+        onSessionExpired();
+      }
+      throw apiError;
+    })
+    .finally(() => {
+      reissuing = null;
+    });
+  return reissuing;
+}
+
 export const apiClient = axios.create({
   baseURL: API_URL,
   withCredentials: true,
@@ -36,22 +93,21 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = getAccessToken();
-  if (token) config.headers.Authorization = `Bearer ${encodeURIComponent(token)}`;
+  if (token) config.headers.Authorization = bearer(token);
   return config;
 });
 
-apiClient.interceptors.response.use(undefined, (error: unknown) => {
-  if (axios.isCancel(error) || !axios.isAxiosError(error)) return Promise.reject(error);
+apiClient.interceptors.response.use(undefined, async (error: unknown) => {
+  const apiError = toApiError(error);
+  const config = axios.isAxiosError(error) ? error.config : undefined;
+  const isExpired =
+    apiError instanceof ApiError && ACCESS_TOKEN_EXPIRED_CODES.includes(apiError.errorCode);
+  if (!config || config._retried || !isExpired) throw apiError;
 
-  const { response } = error;
-  if (!response) {
-    return Promise.reject(new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요.'));
-  }
-  if (isApiFailure(response.data)) {
-    const { errorCode, message } = response.data;
-    return Promise.reject(new ApiError(response.status, errorCode, message));
-  }
-  return Promise.reject(new ApiError(response.status, 'UNKNOWN_ERROR', DEFAULT_ERROR_MESSAGE));
+  config._retried = true;
+  const token = getAccessToken();
+  if (!token || config.headers.Authorization === bearer(token)) await reissueAccessToken();
+  return apiClient.request(config);
 });
 
 async function request<T>(config: AxiosRequestConfig): Promise<T> {
