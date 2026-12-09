@@ -33,7 +33,7 @@ export default function PlazaChat() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-10 left-[50px] z-20 flex items-end gap-2 rounded-[20px] bg-black/70 px-5 py-2.5 font-jua text-2xl text-white max-md:left-4"
+        className="absolute bottom-10 left-[50px] z-20 flex items-end gap-2 rounded-[20px] bg-black/70 px-5 py-2.5 font-jua text-2xl text-white"
         aria-expanded={false}
       >
         채팅
@@ -45,7 +45,7 @@ export default function PlazaChat() {
   return (
     <section
       aria-label="광장 채팅"
-      className="fixed bottom-10 left-[50px] z-20 flex w-[600px] max-w-[calc(100vw-32px)] flex-col gap-4 rounded-[20px] bg-black/70 p-5 font-jua text-xl max-md:left-4"
+      className="absolute bottom-10 left-[50px] z-20 flex w-[600px] flex-col gap-4 rounded-[20px] bg-black/70 p-5 font-jua text-xl"
     >
       <div className="flex items-start gap-4">
         <ul

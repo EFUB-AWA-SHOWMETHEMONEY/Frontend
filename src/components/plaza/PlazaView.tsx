@@ -12,8 +12,8 @@ import {
   PLAZA_IMAGE_DIR,
   PLAZA_OBJECTS,
 } from '@/constants/plaza';
+import { DESIGN_WIDTH } from '@/constants/layout';
 import { usePlayerMovement } from '@/hooks/usePlayerMovement';
-import { usePlazaScale } from '@/hooks/usePlazaScale';
 import { usePlazaSocket } from '@/hooks/usePlazaSocket';
 import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
@@ -21,13 +21,14 @@ import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
 import { px } from '@/utils/plaza';
 
 const WELCOME_DURATION_MS = 3000;
+// 광장은 항상 1920x1080 공통 틀 안에 그려지므로 배율 고정
+const PLAZA_SCALE = DESIGN_WIDTH / PLAZA_WIDTH;
 
 const BUILDING_LABELS = Object.fromEntries(
   PLAZA_OBJECTS.filter((o) => o.label).map((o) => [o.id, o.label!]),
 );
 
 export default function PlazaView() {
-  const { viewportRef, scale } = usePlazaScale();
   const { playerRef, positionRef, pendingEntranceId, motionStore } = usePlayerMovement();
   usePlazaSocket(positionRef);
   const myNickname = useStore(plazaStore, (state) =>
@@ -49,15 +50,14 @@ export default function PlazaView() {
       : null;
 
   return (
-    <div ref={viewportRef} className="fixed inset-0 z-0 overflow-hidden bg-plaza-grass">
+    <div className="absolute inset-0 z-0 overflow-hidden bg-plaza-grass">
       <div
         className="absolute top-1/2 left-1/2 -translate-1/2 font-jua [image-rendering:pixelated]"
         style={
           {
-            '--s': scale,
+            '--s': PLAZA_SCALE,
             width: px(PLAZA_WIDTH),
             height: px(PLAZA_HEIGHT),
-            visibility: scale ? 'visible' : 'hidden',
           } as CSSProperties
         }
       >
