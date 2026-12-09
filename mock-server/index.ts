@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApiResponse } from '../src/types/api';
-import type { AuthTokenResponse, SignupRequest } from '../src/types/auth';
+import type { AuthTokenResponse, LoginRequest, SignupRequest } from '../src/types/auth';
 import type { NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
@@ -78,7 +78,7 @@ function nextSeq(memberId: number) {
 
 const memberIds = new Map<string, number>();
 let nextMemberId = 1001; // 봇 1-3, 유저 1001-
-const signedUpLoginIds = new Set<string>(); // 소문자로 저장해 대소문자 무시
+const accounts = new Map<string, { password: string; memberId: number; nickname: string }>();
 
 let messageSeq = 0;
 
@@ -473,11 +473,11 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  if (req.method === 'POST' && req.url === '/api/auth/signup') {
+  const readJson = <T>(handle: (body: Partial<T>) => void) => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
-      let body: Partial<SignupRequest>;
+      let body: Partial<T>;
       try {
         body = JSON.parse(raw);
       } catch {
@@ -488,7 +488,55 @@ const server = http.createServer((req, res) => {
           message: '잘못된 요청입니다.',
         });
       }
-      const { loginId, nickname } = body;
+      handle(body);
+    });
+  };
+
+  const sendAuthToken = (status: number, memberId: number, nickname: string, message: string) => {
+    const expiresIn = 3600;
+    // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
+    res.setHeader(
+      'Set-Cookie',
+      'refreshToken=mock-refresh-token; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600',
+    );
+    sendJson(status, {
+      success: true,
+      data: {
+        memberId,
+        nickname,
+        accessToken: nickname,
+        expiresIn,
+        expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
+      } satisfies AuthTokenResponse,
+      message,
+    });
+  };
+
+  if (req.method === 'POST' && req.url === '/api/auth/login') {
+    return readJson<LoginRequest>(({ loginId, password }) => {
+      if (!loginId || !password) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !loginId ? 'loginId: 아이디는 필수입니다.' : 'password: 비밀번호는 필수입니다.',
+        });
+      }
+      const account = accounts.get(loginId.toLowerCase());
+      if (!account || account.password !== password) {
+        return sendJson(401, {
+          success: false,
+          errorCode: 'INVALID_CREDENTIALS',
+          data: null,
+          message: '아이디 또는 비밀번호가 올바르지 않습니다.',
+        });
+      }
+      sendAuthToken(200, account.memberId, account.nickname, '로그인 요청이 성공했습니다.');
+    });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/signup') {
+    return readJson<SignupRequest>(({ loginId, password = '', nickname }) => {
       if (!loginId || !nickname) {
         return sendJson(400, {
           success: false,
@@ -497,7 +545,7 @@ const server = http.createServer((req, res) => {
           message: !loginId ? 'loginId: 아이디는 필수입니다.' : 'nickname: 닉네임은 필수입니다.',
         });
       }
-      if (signedUpLoginIds.has(loginId.toLowerCase())) {
+      if (accounts.has(loginId.toLowerCase())) {
         return sendJson(409, {
           success: false,
           errorCode: 'DUPLICATE_LOGIN_ID',
@@ -514,28 +562,11 @@ const server = http.createServer((req, res) => {
         });
       }
 
-      signedUpLoginIds.add(loginId.toLowerCase());
       const memberId = nextMemberId++;
       memberIds.set(nickname, memberId);
-      const expiresIn = 3600;
-      // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
-      res.setHeader(
-        'Set-Cookie',
-        'refreshToken=mock-refresh-token; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600',
-      );
-      return sendJson(201, {
-        success: true,
-        data: {
-          memberId,
-          nickname,
-          accessToken: nickname,
-          expiresIn,
-          expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
-        } satisfies AuthTokenResponse,
-        message: '회원가입 요청이 성공했습니다.',
-      });
+      accounts.set(loginId.toLowerCase(), { password, memberId, nickname });
+      sendAuthToken(201, memberId, nickname, '회원가입 요청이 성공했습니다.');
     });
-    return;
   }
   res.writeHead(404).end();
 });
