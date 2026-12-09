@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { signup } from '@/api/auth';
+import { ApiError } from '@/api/client';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
 import {
@@ -14,8 +15,8 @@ import {
   NICKNAME_MAX_LENGTH,
   PASSWORD_PATTERN,
 } from '@/constants/signup';
-import { useDuplicateCheck } from '@/hooks/useDuplicateCheck';
-import type { DuplicateField, DuplicateStatus } from '@/hooks/useDuplicateCheck';
+import { useNicknameCheck } from '@/hooks/useNicknameCheck';
+import type { NicknameCheckStatus } from '@/hooks/useNicknameCheck';
 import { authStore } from '@/stores/authStore';
 
 type SignupType = 'local' | 'social';
@@ -30,33 +31,20 @@ interface FieldMessage {
   tone: 'success' | 'error';
 }
 
-const DUPLICATE_MESSAGES: Record<DuplicateField, Partial<Record<DuplicateStatus, FieldMessage>>> = {
-  loginId: {
-    available: { text: '사용 가능한 아이디예요', tone: 'success' },
-    taken: { text: '이미 사용 중인 아이디예요', tone: 'error' },
-    error: { text: '중복확인에 실패했어요. 다시 시도해 주세요', tone: 'error' },
-  },
-  nickname: {
-    available: { text: '사용 가능한 닉네임이에요', tone: 'success' },
-    taken: { text: '이미 사용 중인 닉네임이에요', tone: 'error' },
-    error: { text: '중복확인에 실패했어요. 다시 시도해 주세요', tone: 'error' },
-  },
+const NICKNAME_CHECK_MESSAGES: Partial<Record<NicknameCheckStatus, FieldMessage>> = {
+  available: { text: '사용 가능한 닉네임이에요', tone: 'success' },
+  taken: { text: '이미 사용 중인 닉네임이에요', tone: 'error' },
+  error: { text: '중복확인에 실패했어요. 다시 시도해 주세요', tone: 'error' },
 };
 
+const FIELD_ERROR_CODES = ['DUPLICATE_LOGIN_ID', 'DUPLICATE_NICKNAME'];
+
 // 처음 확인하거나, 실패한 뒤 다시 시도할 때만 중복확인 가능
-const canRequestCheck = (status: DuplicateStatus) => status === 'idle' || status === 'error';
+const canRequestCheck = (status: NicknameCheckStatus) => status === 'idle' || status === 'error';
 
 export default function SignupForm({ type }: SignupFormProps) {
   const isLocal = type === 'local';
   const router = useRouter();
-
-  const signupMutation = useMutation({
-    mutationFn: signup,
-    onSuccess: ({ accessToken }) => {
-      authStore.getState().setAccessToken(accessToken);
-      router.replace('/');
-    },
-  });
 
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -65,10 +53,31 @@ export default function SignupForm({ type }: SignupFormProps) {
   const [nickname, setNickname] = useState('');
   const [age, setAge] = useState('');
 
-  const trimmedNickname = nickname.trim();
-  const loginIdCheck = useDuplicateCheck('loginId', loginId);
-  const nicknameCheck = useDuplicateCheck('nickname', trimmedNickname);
+  const [takenLoginId, setTakenLoginId] = useState<string | null>(null);
 
+  const trimmedNickname = nickname.trim();
+  const nicknameCheck = useNicknameCheck(trimmedNickname);
+
+  const signupMutation = useMutation({
+    mutationFn: signup,
+    onSuccess: ({ accessToken }) => {
+      authStore.getState().setAccessToken(accessToken);
+      router.replace('/');
+    },
+    onError: (error, request) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.errorCode === 'DUPLICATE_LOGIN_ID') setTakenLoginId(request.loginId);
+      if (error.errorCode === 'DUPLICATE_NICKNAME') nicknameCheck.markTaken(request.nickname);
+    },
+  });
+  const submitError =
+    signupMutation.error instanceof ApiError &&
+    FIELD_ERROR_CODES.includes(signupMutation.error.errorCode)
+      ? null
+      : signupMutation.error;
+
+  // 대소문자 구분 없이 비교
+  const isLoginIdTaken = takenLoginId?.toLowerCase() === loginId.toLowerCase();
   const isLoginIdFormatValid = LOGIN_ID_PATTERN.test(loginId);
   const isPasswordValid = PASSWORD_PATTERN.test(password);
   const isLoginIdInvalid = loginId !== '' && !isLoginIdFormatValid;
@@ -78,17 +87,19 @@ export default function SignupForm({ type }: SignupFormProps) {
   const isNicknameFormatValid = trimmedNickname !== '' && !isNicknameTooLong;
 
   const isAccountValid =
-    loginIdCheck.status === 'available' && isPasswordValid && password === passwordConfirm;
+    isLoginIdFormatValid && !isLoginIdTaken && isPasswordValid && password === passwordConfirm;
   const isProfileValid = name.trim() !== '' && nicknameCheck.status === 'available' && age !== '';
   const canSubmit = isProfileValid && (!isLocal || isAccountValid) && !signupMutation.isPending;
 
   const loginIdMessage: FieldMessage | undefined = isLoginIdInvalid
     ? { text: '4~20자의 영문, 숫자로 입력해 주세요', tone: 'error' }
-    : DUPLICATE_MESSAGES.loginId[loginIdCheck.status];
+    : isLoginIdTaken
+      ? { text: '이미 사용 중인 아이디예요', tone: 'error' }
+      : undefined;
 
   const nicknameMessage: FieldMessage | undefined = isNicknameTooLong
     ? { text: `닉네임은 ${NICKNAME_MAX_LENGTH}자 이하로 입력해 주세요`, tone: 'error' }
-    : DUPLICATE_MESSAGES.nickname[nicknameCheck.status];
+    : NICKNAME_CHECK_MESSAGES[nicknameCheck.status];
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -120,14 +131,6 @@ export default function SignupForm({ type }: SignupFormProps) {
                   autoComplete="username"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value.replace(/\s/g, ''))}
-                  suffix={
-                    <DuplicateCheckButton
-                      label="아이디 중복확인"
-                      pending={loginIdCheck.status === 'pending'}
-                      disabled={!isLoginIdFormatValid || !canRequestCheck(loginIdCheck.status)}
-                      onClick={loginIdCheck.check}
-                    />
-                  }
                 />
               )}
             </Field>
@@ -231,9 +234,9 @@ export default function SignupForm({ type }: SignupFormProps) {
           <Button type="submit" variant="bank" size="empty" disabled={!canSubmit}>
             {signupMutation.isPending ? '가입 중' : '회원가입'}
           </Button>
-          {signupMutation.error && (
+          {submitError && (
             <p role="alert" className="text-sm text-red">
-              {signupMutation.error.message}
+              {submitError.message}
             </p>
           )}
         </div>
