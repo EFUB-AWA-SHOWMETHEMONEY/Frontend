@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createStore } from 'zustand/vanilla';
 import type { Direction } from '@/constants/character';
 import { BUILDING_ROUTES, PLAYER_SPEED, PLAZA_RETURN_KEY } from '@/constants/plaza';
+import { headerPanelStore } from '@/stores/headerPanelStore';
 import { getFacing } from '@/utils/character';
 import { findEntranceAt, getSpawnPoint, moveWithCollision } from '@/utils/plaza';
 
@@ -65,6 +66,11 @@ export function usePlayerMovement() {
     let moved = false;
     let frame = 0;
     let last = performance.now();
+    let paused = headerPanelStore.getState().isOpen;
+    const unsubscribePanel = headerPanelStore.subscribe(({ isOpen }) => {
+      paused = isOpen;
+      if (isOpen) pressed.clear();
+    });
 
     const render = () => {
       const el = playerRef.current;
@@ -104,7 +110,7 @@ export function usePlayerMovement() {
       const motion = motionStore.getState();
       let direction = motion.direction;
       let isWalking = false;
-      if (!leaving) {
+      if (!leaving && !paused) {
         let dx = 0;
         let dy = 0;
         pressed.forEach((code) => {
@@ -137,7 +143,7 @@ export function usePlayerMovement() {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!KEY_DIRECTIONS[event.code] || isTyping(event.target)) return;
+      if (paused || !KEY_DIRECTIONS[event.code] || isTyping(event.target)) return;
       event.preventDefault();
       pressed.add(event.code);
     };
@@ -151,6 +157,7 @@ export function usePlayerMovement() {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      unsubscribePanel();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

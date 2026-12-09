@@ -21,6 +21,8 @@
   /* Additional colors sampled from the supplied shop PNGs. */
   --color-badge-hat: #7cc46a;
   --color-badge-face: #6fc3e8;
+  --color-badge-trade: #8064b5;
+  --color-badge-saving: #7cc46a;
   --color-disabled: #ebe3d3;
   --color-plaza-grass: #7cc46a;
 }

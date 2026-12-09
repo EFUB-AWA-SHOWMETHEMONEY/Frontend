@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { logout } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { authStore } from '@/stores/authStore';
+import { clearMemberData } from '@/utils/session';
 import { clearLoginNotice } from '@/utils/socialAuth';
 
 const isRetryable = (error: Error) =>
@@ -14,6 +15,7 @@ export function useLogout() {
 
   const clearSession = () => {
     authStore.getState().clearAccessToken();
+    clearMemberData();
     clearLoginNotice();
     queryClient.clear();
     router.replace('/login');

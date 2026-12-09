@@ -26,7 +26,7 @@ export default function LoginForm() {
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: ({ accessToken, expiresIn }) => {
-      authStore.getState().setAccessToken(accessToken, expiresIn);
+      authStore.getState().startSession(accessToken, expiresIn);
       router.replace('/');
     },
     onError: (error) => setErrorMessage(error.message),

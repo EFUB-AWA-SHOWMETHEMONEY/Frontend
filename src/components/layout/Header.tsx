@@ -1,43 +1,79 @@
+'use client';
 import Image from 'next/image';
+import { useCallback, useEffect, useState } from 'react';
+import NotificationPanel from './NotificationPanel';
+import ProfilePanel from './ProfilePanel';
+import CharacterAvatar from '@/components/common/CharacterAvatar';
+import { useHeaderScale } from '@/hooks/useHeaderScale';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { headerPanelStore } from '@/stores/headerPanelStore';
+
+type HeaderPanelKey = 'profile' | 'notification';
 
 export interface HeaderProps {
   nickname: string;
   balance: number;
 }
 export default function Header({ nickname, balance }: HeaderProps) {
+  const zoom = useHeaderScale();
+  const { species, item } = useMyCharacter();
+  const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);
+  const closePanel = useCallback(() => setOpenPanel(null), []);
+  const togglePanel = (panel: HeaderPanelKey) =>
+    setOpenPanel((current) => (current === panel ? null : panel));
+
+  useEffect(() => {
+    if (!openPanel) return;
+    headerPanelStore.setState({ isOpen: true });
+    return () => headerPanelStore.setState({ isOpen: false });
+  }, [openPanel]);
+
   return (
-    <header className="relative mx-[50px] mt-10 mb-12 grid h-[88px] grid-cols-[minmax(0,1fr)_166px_minmax(0,1fr)] items-center rounded-[20px] border-[3px] border-b-8 border-brown-dark bg-ivory px-[47px] font-jua max-md:mx-4 max-md:gap-y-3 max-md:px-4 max-sm:h-auto max-sm:grid-cols-2 max-sm:py-4">
-      <div className="flex min-w-0 items-center gap-3 text-[28px]">
-        <Image
-          src="/assets/ui/avatar-tiger.svg"
-          alt=""
-          width={48}
-          height={48}
-          className="shrink-0"
-        />
-        <span className="truncate" title={nickname}>
-          {nickname}
-        </span>
-      </div>
-      <Image
-        src="/assets/ui/logo-sub.svg"
-        alt="MoaMoa"
-        width={166}
-        height={48}
-        className="max-sm:col-span-2 max-sm:row-start-1 max-sm:justify-self-center"
-        priority
-      />
-      <div className="flex items-center gap-5 justify-self-end max-sm:col-span-2 max-sm:row-start-3">
-        <div
-          role="group"
-          className="flex min-w-[148px] items-center justify-between gap-6 rounded-full bg-cream px-3 py-[7px] text-2xl leading-7"
-          aria-label={`보유금 ${balance.toLocaleString('ko-KR')}`}
+    <>
+      {openPanel && (
+        // 화면 틀의 transform 안에서는 fixed가 틀 기준이 되므로, 틀보다 넉넉히 키워 화면 전체를 덮음
+        <div aria-hidden className="fixed -inset-[100vmax] z-20 bg-black/30" onClick={closePanel} />
+      )}
+      <header
+        className={`relative mx-auto mt-10 mb-12 grid h-[88px] w-[1820px] grid-cols-[minmax(0,1fr)_166px_minmax(0,1fr)] items-center rounded-[20px] border-[3px] border-b-8 border-brown-dark bg-ivory px-[47px] font-jua ${openPanel ? 'z-30' : 'z-10'}`}
+        style={{ zoom }}
+      >
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={openPanel === 'profile'}
+          onClick={() => togglePanel('profile')}
+          className="flex min-w-0 cursor-pointer items-center gap-3 justify-self-start text-[28px]"
         >
-          <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
-          <span>{balance.toLocaleString('ko-KR')}</span>
+          <CharacterAvatar species={species} item={item} />
+          <span className="truncate" title={nickname}>
+            {nickname}
+          </span>
+        </button>
+        <Image src="/assets/ui/logo-sub.svg" alt="MoaMoa" width={166} height={48} priority />
+        <div className="flex items-center gap-5 justify-self-end">
+          <div
+            role="group"
+            className="flex min-w-[148px] items-center justify-between gap-6 rounded-full bg-cream px-3 py-[7px] text-2xl leading-7"
+            aria-label={`보유금 ${balance.toLocaleString('ko-KR')}`}
+          >
+            <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
+            <span>{balance.toLocaleString('ko-KR')}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="알림"
+            aria-haspopup="dialog"
+            aria-expanded={openPanel === 'notification'}
+            onClick={() => togglePanel('notification')}
+            className="shrink-0 cursor-pointer"
+          >
+            <Image src="/assets/ui/mail.svg" alt="" width={44} height={34} />
+          </button>
         </div>
-        <Image src="/assets/ui/mail.svg" alt="우편함" width={44} height={34} />
-      </div>
-    </header>
+        {openPanel === 'profile' && <ProfilePanel onClose={closePanel} />}
+        {openPanel === 'notification' && <NotificationPanel onClose={closePanel} />}
+      </header>
+    </>
   );
 }

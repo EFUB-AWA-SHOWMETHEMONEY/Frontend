@@ -4,11 +4,22 @@ import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { useStore } from 'zustand';
 import Header from './Header';
-import BankViewport from '@/components/bank/BankViewport';
+import DesignViewport, { HeaderZoomContext } from './DesignViewport';
 import AuctionViewport from '@/components/auction/AuctionViewport';
 import { hydrateMemberStore, memberStore } from '@/stores/memberStore';
 import { useQuizStore } from '@/stores/quizStore';
 import { dailyQuiz } from '@/constants/quiz';
+
+// 1920x1080 공통 틀(DesignViewport)을 쓰는 페이지와 틀 바깥 배경
+const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = {
+  '/': { className: 'bg-plaza-grass', upscale: true },
+  '/bank': {
+    className:
+      "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/bank-bg.svg')] bg-cover bg-center bg-no-repeat has-[dialog[open]]:bg-[url('/assets/backgrounds/bank-bg.svg')]",
+  },
+  '/my-home': {},
+  '/trade': {},
+};
 
 export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -26,36 +37,28 @@ export default function MainShell({ children }: { children: ReactNode }) {
     />
   );
   if (pathname === '/auction' || pathname.startsWith('/auction/')) {
+    // 경매장은 아직 공통 틀 밖이지만 자체 틀이 1배까지만 줄여서 헤더 배율이 같음
     return (
       <AuctionViewport>
-        {header}
+        <HeaderZoomContext value={1}>{header}</HeaderZoomContext>
         <main>{children}</main>
       </AuctionViewport>
     );
   }
-  if (pathname === '/bank') {
+  const designPath = Object.keys(DESIGN_PAGES).find(
+    (path) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)),
+  );
+  if (designPath) {
     return (
-      <BankViewport>
-        <div className="flow-root [&>header]:mx-[50px]! [&>header]:h-[88px]! [&>header]:grid-cols-[minmax(0,1fr)_166px_minmax(0,1fr)]! [&>header]:gap-y-0! [&>header]:px-[47px]! [&>header]:py-0! [&>header>div]:col-auto! [&>header>div]:row-auto! [&>header>img]:col-auto! [&>header>img]:row-auto!">
-          {header}
-        </div>
+      <DesignViewport {...DESIGN_PAGES[designPath]}>
+        {header}
         <main>{children}</main>
-      </BankViewport>
+      </DesignViewport>
     );
   }
   return (
     <>
-      <div
-        className={
-          pathname === '/shop'
-            ? 'contents max-sm:[&>header]:grid-cols-[minmax(0,1fr)] max-sm:[&>header>div]:justify-self-start max-sm:[&>header>img]:col-start-1 max-sm:[&>header>img]:col-end-2'
-            : pathname === '/'
-              ? 'contents [&>header]:z-10'
-              : undefined
-        }
-      >
-        {header}
-      </div>
+      {header}
       <main>{children}</main>
     </>
   );

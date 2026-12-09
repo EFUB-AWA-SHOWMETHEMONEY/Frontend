@@ -2,6 +2,7 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import { authStore } from '@/stores/authStore';
 import type { ApiFailure, ApiResponse } from '@/types/api';
 import type { ReissueResponse } from '@/types/auth';
+import { clearMemberData } from '@/utils/session';
 import { getAccessToken } from '@/utils/token';
 
 declare module 'axios' {
@@ -64,6 +65,7 @@ export function setSessionExpiredHandler(handler: SessionExpiredHandler) {
 // 토큰을 지우고 다시 로그인하도록 안내
 export function expireSession(message?: string) {
   authStore.getState().clearAccessToken();
+  clearMemberData();
   onSessionExpired(message);
 }
 

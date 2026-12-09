@@ -5,12 +5,19 @@ import { createMockBankSubscription, type MockBankSubscription } from '../utils/
 import { mockMemberAccount } from '../constants/member';
 import { createShopState, type ShopState } from './shopStore';
 
-interface MemberState extends ShopState {
+export interface MemberProfile {
+  name: string;
   nickname: string;
+  age: number;
+}
+
+interface MemberState extends ShopState, MemberProfile {
   savings: number;
   subscriptions: (MockBankSubscription & { requestId: string })[];
   hydrated: boolean;
   finishHydration: () => void;
+  updateProfile: (profile: MemberProfile) => boolean;
+  resetProfile: () => void;
   subscribeToBank: (
     productId: string,
     amount: number,
@@ -39,11 +46,23 @@ export const createMemberStore = (storage?: StateStorage) => {
         const shop = createShopState(set, get, api);
         return {
           ...shop,
+          name: mockMemberAccount.name,
           nickname: mockMemberAccount.nickname,
+          age: mockMemberAccount.age,
           savings: mockMemberAccount.savings,
           subscriptions: [],
           hydrated: false,
           finishHydration: () => set({ hydrated: true }),
+          // TODO: 회원 정보 수정 API 연동 전까지 로컬 저장만 함
+          updateProfile: (profile) => {
+            if (!get().hydrated) return false;
+            set(profile);
+            return true;
+          },
+          resetProfile: () => {
+            const { name, nickname, age } = mockMemberAccount;
+            set({ name, nickname, age });
+          },
           purchase: (id) =>
             get().hydrated ? shop.purchase(id) : { ok: false, reason: 'not-ready' },
           sell: (id) => (get().hydrated ? shop.sell(id) : { ok: false, reason: 'not-ready' }),
@@ -78,7 +97,19 @@ export const createMemberStore = (storage?: StateStorage) => {
         onRehydrateStorage: () => (state, error) => {
           if (!error) state?.finishHydration();
         },
-        partialize: ({ balance, savings, subscriptions, inventory, nextInstanceId }) => ({
+        partialize: ({
+          name,
+          nickname,
+          age,
+          balance,
+          savings,
+          subscriptions,
+          inventory,
+          nextInstanceId,
+        }) => ({
+          name,
+          nickname,
+          age,
           balance,
           savings,
           subscriptions,
