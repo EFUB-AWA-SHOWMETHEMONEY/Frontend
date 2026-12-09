@@ -1,3 +1,19 @@
 export interface NicknameCheckResponse {
   isDuplicated: boolean;
 }
+
+export interface MemberProfile {
+  name: string;
+  nickname: string;
+  age: number;
+}
+
+export interface MyEquippedItem {
+  itemId: number;
+  imageUrl: string | null;
+}
+
+export interface MyInfoResponse extends MemberProfile {
+  memberId: number;
+  equippedItemList: MyEquippedItem[];
+}
