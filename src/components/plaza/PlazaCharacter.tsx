@@ -4,8 +4,11 @@ import {
   SPRITE_ANCHOR,
   SPRITE_FRAME,
   type CharacterItemKey,
+  type Direction,
   type Species,
 } from '@/constants/character';
+import { useRemoteMotion } from '@/hooks/useRemoteMotion';
+import { useWalkFrame } from '@/hooks/useWalkFrame';
 import type { PlazaParticipant } from '@/types/socket';
 import { getCharacterTop, getItemKey, getSpecies } from '@/utils/character';
 import { px } from '@/utils/plaza';
@@ -14,6 +17,8 @@ interface CharacterBodyProps {
   nickname: string;
   species: Species;
   item?: CharacterItemKey | null;
+  direction?: Direction;
+  isWalking?: boolean;
   isMe?: boolean;
   nicknameColor?: string;
 }
@@ -22,10 +27,13 @@ export function CharacterBody({
   nickname,
   species,
   item = null,
+  direction = 'down',
+  isWalking = false,
   isMe = false,
   nicknameColor = 'text-white',
 }: CharacterBodyProps) {
-  const labelBottom = SPRITE_FRAME.h - getCharacterTop(species, 'down', item) + 1;
+  const frame = useWalkFrame(isWalking);
+  const labelBottom = SPRITE_FRAME.h - getCharacterTop(species, direction, item) + 1;
   return (
     <div className="absolute" style={{ left: px(-SPRITE_ANCHOR.x), top: px(-SPRITE_ANCHOR.y) }}>
       <span
@@ -34,7 +42,13 @@ export function CharacterBody({
       >
         {nickname}
       </span>
-      <Character species={species} item={item} label={isMe ? '내 캐릭터' : `${nickname} 캐릭터`} />
+      <Character
+        species={species}
+        item={item}
+        direction={direction}
+        frame={frame}
+        label={isMe ? '내 캐릭터' : `${nickname} 캐릭터`}
+      />
     </div>
   );
 }
@@ -44,6 +58,7 @@ export const RemoteCharacter = memo(function RemoteCharacter({
 }: {
   participant: PlazaParticipant;
 }) {
+  const { direction, isWalking } = useRemoteMotion(participant.x, participant.y);
   return (
     <div
       className="pointer-events-none absolute transition-[left,top] duration-[120ms] ease-linear"
@@ -53,6 +68,8 @@ export const RemoteCharacter = memo(function RemoteCharacter({
         nickname={participant.nickname}
         species={getSpecies(participant.memberId)}
         item={getItemKey(participant.equippedItem)}
+        direction={direction}
+        isWalking={isWalking}
       />
     </div>
   );

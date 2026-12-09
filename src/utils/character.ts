@@ -37,6 +37,16 @@ export function getItemPlacement(
   };
 }
 
+// 대각선 이동이면 이미 보고 있던 쪽을 유지
+export function getFacing(dx: number, dy: number, current: Direction): Direction {
+  const horizontal = dx < 0 ? 'left' : dx > 0 ? 'right' : null;
+  const vertical = dy < 0 ? 'up' : dy > 0 ? 'down' : null;
+  if (horizontal && vertical) {
+    return current === horizontal || current === vertical ? current : horizontal;
+  }
+  return horizontal ?? vertical ?? current;
+}
+
 // 캐릭터(아이템 포함)의 가장 위 픽셀 행. 걷기 bob은 빼고 계산
 export function getCharacterTop(
   species: Species,

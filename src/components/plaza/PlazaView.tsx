@@ -29,7 +29,7 @@ const BUILDING_LABELS = Object.fromEntries(
 
 export default function PlazaView() {
   const { viewportRef, scale } = usePlazaScale();
-  const { playerRef, positionRef, pendingEntranceId } = usePlayerMovement();
+  const { playerRef, positionRef, pendingEntranceId, direction, isWalking } = usePlayerMovement();
   usePlazaSocket(positionRef);
   const participants = useStore(plazaStore, (state) => state.participants);
   const myMemberId = useStore(plazaStore, (state) => state.myMemberId);
@@ -127,6 +127,8 @@ export default function PlazaView() {
             nickname={nickname}
             species={getSpecies(myMemberId)}
             item={getItemKey(myMemberId === null ? null : participants[myMemberId]?.equippedItem)}
+            direction={direction}
+            isWalking={isWalking}
             isMe
             nicknameColor={myMemberId === null ? undefined : getNicknameColor(myMemberId)}
           />
