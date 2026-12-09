@@ -4,6 +4,7 @@ import type { ApiResponse } from '../src/types/api';
 import type {
   AuthTokenResponse,
   LoginRequest,
+  ReissueResponse,
   SignupRequest,
   SocialLoginRequest,
   SocialSignupRequest,
@@ -88,6 +89,11 @@ const accounts = new Map<string, { password: string; memberId: number; nickname:
 // 목업: 인가코드 하나를 카카오 계정 하나로 취급
 const socialMembers = new Map<string, { memberId: number; nickname: string }>();
 const REGISTER_TOKEN_PREFIX = 'register:';
+// 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
+const refreshTokens = new Map<number, { token: string; nickname: string }>();
+let refreshSeq = 0;
+// 이 값을 액세스 토큰으로 보내면 만료 응답 (자동 재발급 테스트용)
+const EXPIRED_ACCESS_TOKEN = 'expired';
 
 let messageSeq = 0;
 
@@ -451,6 +457,14 @@ const server = http.createServer((req, res) => {
         message: '로그인이 필요합니다.',
       });
     }
+    if (req.headers.authorization === `Bearer ${EXPIRED_ACCESS_TOKEN}`) {
+      return sendJson(401, {
+        success: false,
+        errorCode: 'EXPIRED_AUTH_TOKEN',
+        data: null,
+        message: '만료된 토큰입니다.',
+      });
+    }
     const list = [...participants.values()];
     const snapshot: PlazaSnapshot = {
       snapshotAt: Date.now(),
@@ -508,25 +522,61 @@ const server = http.createServer((req, res) => {
     message: string,
     extra: Record<string, unknown> = {},
   ) => {
-    const expiresIn = 3600;
-    // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
-    res.setHeader(
-      'Set-Cookie',
-      'refreshToken=mock-refresh-token; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600',
-    );
     sendJson(status, {
       success: true,
       data: {
         ...extra,
         memberId,
         nickname,
-        accessToken: nickname,
-        expiresIn,
-        expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
+        ...issueTokens(memberId, nickname),
       } satisfies AuthTokenResponse,
       message,
     });
   };
+
+  // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
+  const issueTokens = (memberId: number, nickname: string): ReissueResponse => {
+    const refreshToken = `refresh-${memberId}-${++refreshSeq}`;
+    refreshTokens.set(memberId, { token: refreshToken, nickname });
+    res.setHeader(
+      'Set-Cookie',
+      `refreshToken=${refreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600`,
+    );
+    const expiresIn = 3600;
+    return {
+      accessToken: nickname,
+      expiresIn,
+      expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
+    };
+  };
+
+  if (req.method === 'POST' && req.url === '/api/auth/reissue') {
+    const refreshToken = req.headers.cookie?.match(/(?:^|;\s*)refreshToken=([^;]+)/)?.[1];
+    if (!refreshToken) {
+      return sendJson(401, {
+        success: false,
+        errorCode: 'REFRESH_TOKEN_REQUIRED',
+        data: null,
+        message: 'Refresh Token이 필요합니다.',
+      });
+    }
+    const memberId = Number(refreshToken.split('-')[1]);
+    const saved = refreshTokens.get(memberId);
+    // 회전으로 폐기됐거나 다른 기기 로그인으로 덮어쓴 토큰 포함
+    if (!saved || saved.token !== refreshToken) {
+      return sendJson(401, {
+        success: false,
+        errorCode: 'INVALID_REFRESH_TOKEN',
+        data: null,
+        message: '유효하지 않은 Refresh Token입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: issueTokens(memberId, saved.nickname),
+      message: '토큰 재발급 요청이 성공했습니다.',
+    });
+  }
 
   if (req.method === 'POST' && req.url === '/api/auth/login') {
     return readJson<LoginRequest>(({ loginId, password }) => {
