@@ -1,8 +1,11 @@
 'use client';
 import Image from 'next/image';
 import { useCallback, useState } from 'react';
+import NotificationPanel from './NotificationPanel';
 import ProfilePanel from './ProfilePanel';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
+
+type HeaderPanelKey = 'profile' | 'notification';
 
 export interface HeaderProps {
   nickname: string;
@@ -10,27 +13,25 @@ export interface HeaderProps {
 }
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
-  const [profileOpen, setProfileOpen] = useState(false);
-  const closeProfile = useCallback(() => setProfileOpen(false), []);
+  const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);
+  const closePanel = useCallback(() => setOpenPanel(null), []);
+  const togglePanel = (panel: HeaderPanelKey) =>
+    setOpenPanel((current) => (current === panel ? null : panel));
 
   return (
     <>
-      {profileOpen && (
-        <div
-          aria-hidden
-          className="fixed -inset-[100vmax] z-20 bg-black/30"
-          onClick={closeProfile}
-        />
+      {openPanel && (
+        <div aria-hidden className="fixed -inset-[100vmax] z-20 bg-black/30" onClick={closePanel} />
       )}
       <header
-        className={`relative mx-auto mt-10 mb-12 grid h-[88px] w-[1820px] grid-cols-[minmax(0,1fr)_166px_minmax(0,1fr)] items-center rounded-[20px] border-[3px] border-b-8 border-brown-dark bg-ivory px-[47px] font-jua ${profileOpen ? 'z-30' : 'z-10'}`}
+        className={`relative mx-auto mt-10 mb-12 grid h-[88px] w-[1820px] grid-cols-[minmax(0,1fr)_166px_minmax(0,1fr)] items-center rounded-[20px] border-[3px] border-b-8 border-brown-dark bg-ivory px-[47px] font-jua ${openPanel ? 'z-30' : 'z-10'}`}
         style={{ zoom }}
       >
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-expanded={profileOpen}
-          onClick={() => setProfileOpen((open) => !open)}
+          aria-expanded={openPanel === 'profile'}
+          onClick={() => togglePanel('profile')}
           className="flex min-w-0 cursor-pointer items-center gap-3 justify-self-start text-[28px]"
         >
           <Image
@@ -54,9 +55,19 @@ export default function Header({ nickname, balance }: HeaderProps) {
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
             <span>{balance.toLocaleString('ko-KR')}</span>
           </div>
-          <Image src="/assets/ui/mail.svg" alt="우편함" width={44} height={34} />
+          <button
+            type="button"
+            aria-label="알림"
+            aria-haspopup="dialog"
+            aria-expanded={openPanel === 'notification'}
+            onClick={() => togglePanel('notification')}
+            className="shrink-0 cursor-pointer"
+          >
+            <Image src="/assets/ui/mail.svg" alt="" width={44} height={34} />
+          </button>
         </div>
-        {profileOpen && <ProfilePanel onClose={closeProfile} />}
+        {openPanel === 'profile' && <ProfilePanel onClose={closePanel} />}
+        {openPanel === 'notification' && <NotificationPanel onClose={closePanel} />}
       </header>
     </>
   );
