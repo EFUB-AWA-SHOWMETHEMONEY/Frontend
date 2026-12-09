@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 import Character from '@/components/common/Character';
@@ -13,7 +13,7 @@ import type { PlayerMotion } from '@/hooks/usePlayerMovement';
 import { useRemoteMotion } from '@/hooks/useRemoteMotion';
 import { useWalkFrame } from '@/hooks/useWalkFrame';
 import { plazaStore } from '@/stores/plazaStore';
-import type { PlazaParticipant } from '@/types/socket';
+import type { EquippedItem, PlazaParticipant } from '@/types/socket';
 import { getCharacterTop, getItemKey, getSpecies } from '@/utils/character';
 import { getNicknameColor, px } from '@/utils/plaza';
 
@@ -89,18 +89,25 @@ export function PlayerCharacter({
   const isWalking = useStore(motionStore, (state) => state.isWalking);
   const myMemberId = useStore(plazaStore, (state) => state.myMemberId);
   const equippedItem = useStore(plazaStore, (state) =>
-    state.myMemberId === null ? null : state.participants[state.myMemberId]?.equippedItem,
+    state.myMemberId === null ? undefined : state.participants[state.myMemberId]?.equippedItem,
   );
-  if (myMemberId === null) return null;
+  const [known, setKnown] = useState<{ memberId: number | null; item: EquippedItem | null }>({
+    memberId: null,
+    item: null,
+  });
+  const memberId = myMemberId ?? known.memberId;
+  const item = equippedItem === undefined ? known.item : equippedItem;
+  if (memberId !== known.memberId || item !== known.item) setKnown({ memberId, item });
+
   return (
     <CharacterBody
       nickname={nickname}
-      species={getSpecies(myMemberId)}
-      item={getItemKey(equippedItem)}
+      species={getSpecies(memberId)}
+      item={getItemKey(item)}
       direction={direction}
       isWalking={isWalking}
       isMe
-      nicknameColor={getNicknameColor(myMemberId)}
+      nicknameColor={memberId === null ? undefined : getNicknameColor(memberId)}
     />
   );
 }

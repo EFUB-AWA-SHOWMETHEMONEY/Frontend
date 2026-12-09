@@ -35,6 +35,8 @@ export const SPECIES = Object.keys(spec.species) as Species[];
 export const SPECIES_SPEC = spec.species as Record<Species, SpeciesSpec>;
 export const CHARACTER_ITEMS = spec.items as Record<CharacterItemKey, CharacterItem>;
 
+export const DEFAULT_SPECIES: Species = 'tiger';
+
 export const FLIPPED_DIRECTIONS: ReadonlySet<Direction> = new Set(['left', 'up']);
 
 export const CHARACTER_SHEET_DIR = '/assets/character';
