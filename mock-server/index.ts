@@ -447,24 +447,45 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(body));
   };
 
+  // 목업: Bearer ~ 만 있으면 통과. 통과하면 토큰(=닉네임), 실패하면 401 응답 후 null
+  const authenticate = (): string | null => {
+    const auth = req.headers.authorization;
+    if (!auth?.startsWith('Bearer ')) {
+      sendJson(401, {
+        success: false,
+        errorCode: 'ACCESS_TOKEN_REQUIRED',
+        data: null,
+        message: 'Access Token이 필요합니다.',
+      });
+      return null;
+    }
+    const token = decodeURIComponent(auth.slice('Bearer '.length));
+    if (token === EXPIRED_ACCESS_TOKEN) {
+      sendJson(401, {
+        success: false,
+        errorCode: 'EXPIRED_ACCESS_TOKEN',
+        data: null,
+        message: '만료된 Access Token입니다.',
+      });
+      return null;
+    }
+    return token;
+  };
+
+  if (req.method === 'POST' && req.url === '/api/auth/logout') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId !== undefined) refreshTokens.delete(memberId);
+    res.setHeader(
+      'Set-Cookie',
+      'refreshToken=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    );
+    return sendJson(200, { success: true, data: null, message: '로그아웃 요청이 성공했습니다.' });
+  }
+
   if (req.method === 'GET' && req.url === '/api/plaza/participants') {
-    // 목업: Bearer ~ 만 있으면 통과
-    if (!req.headers.authorization?.startsWith('Bearer ')) {
-      return sendJson(401, {
-        success: false,
-        errorCode: 'UNAUTHORIZED',
-        data: null,
-        message: '로그인이 필요합니다.',
-      });
-    }
-    if (req.headers.authorization === `Bearer ${EXPIRED_ACCESS_TOKEN}`) {
-      return sendJson(401, {
-        success: false,
-        errorCode: 'EXPIRED_AUTH_TOKEN',
-        data: null,
-        message: '만료된 토큰입니다.',
-      });
-    }
+    if (authenticate() === null) return;
     const list = [...participants.values()];
     const snapshot: PlazaSnapshot = {
       snapshotAt: Date.now(),
