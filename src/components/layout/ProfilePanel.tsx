@@ -7,6 +7,7 @@ import Character from '@/components/common/Character';
 import DuplicateCheckButton from '@/components/common/DuplicateCheckButton';
 import { AGE_OPTIONS, NAME_MAX_LENGTH, NICKNAME_MAX_LENGTH } from '@/constants/signup';
 import { useLogout } from '@/hooks/useLogout';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
 import {
   NICKNAME_CHECK_MESSAGES,
   canRequestNicknameCheck,
@@ -22,6 +23,7 @@ const EDIT_INPUT_CLASS = 'min-w-0 flex-1 bg-transparent text-[#1c1b1f] outline-n
 
 export default function ProfilePanel({ onClose }: { onClose: () => void }) {
   const logout = useLogout();
+  const { species, item } = useMyCharacter();
   const [editing, setEditing] = useState(false);
   const name = useStore(memberStore, (state) => state.name);
   const nickname = useStore(memberStore, (state) => state.nickname);
@@ -59,7 +61,7 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           className="absolute top-[-0.19%] left-0 h-[100.38%] w-full max-w-none"
         />
         <div className="absolute -top-8.5 left-38">
-          <Character species="tiger" direction="left" scale={12} label="내 캐릭터" />
+          <Character species={species} item={item} direction="left" scale={12} label="내 캐릭터" />
         </div>
       </div>
       {editing ? (

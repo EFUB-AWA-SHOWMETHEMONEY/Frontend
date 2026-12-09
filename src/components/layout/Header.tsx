@@ -3,7 +3,9 @@ import Image from 'next/image';
 import { useCallback, useState } from 'react';
 import NotificationPanel from './NotificationPanel';
 import ProfilePanel from './ProfilePanel';
+import CharacterAvatar from '@/components/common/CharacterAvatar';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
 
 type HeaderPanelKey = 'profile' | 'notification';
 
@@ -13,6 +15,7 @@ export interface HeaderProps {
 }
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
+  const { species, item } = useMyCharacter();
   const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);
   const closePanel = useCallback(() => setOpenPanel(null), []);
   const togglePanel = (panel: HeaderPanelKey) =>
@@ -34,13 +37,7 @@ export default function Header({ nickname, balance }: HeaderProps) {
           onClick={() => togglePanel('profile')}
           className="flex min-w-0 cursor-pointer items-center gap-3 justify-self-start text-[28px]"
         >
-          <Image
-            src="/assets/ui/avatar-tiger.svg"
-            alt=""
-            width={48}
-            height={48}
-            className="shrink-0"
-          />
+          <CharacterAvatar species={species} item={item} />
           <span className="truncate" title={nickname}>
             {nickname}
           </span>
