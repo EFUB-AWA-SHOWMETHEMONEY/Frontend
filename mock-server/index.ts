@@ -2,6 +2,7 @@ import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApiResponse } from '../src/types/api';
 import type { AuthTokenResponse, SignupRequest } from '../src/types/auth';
+import type { NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -407,6 +408,15 @@ setInterval(() => {
   });
 }, 8000);
 
+// 대소문자만 다른 닉네임도 중복
+function isNicknameTaken(nickname: string) {
+  const target = nickname.toLowerCase();
+  return (
+    [...memberIds.keys()].some((name) => name.toLowerCase() === target) ||
+    bots.some((bot) => bot.nickname.toLowerCase() === target)
+  );
+}
+
 // 서버 실행
 const server = http.createServer((req, res) => {
   // withCredentials 요청은 * 대신 요청 origin을 그대로 허용해야 함
@@ -445,6 +455,24 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === 'GET' && pathname === '/api/members/nickname-check') {
+    const nickname = searchParams.get('nickname') ?? '';
+    if (nickname.trim() === '' || nickname.length > 10) {
+      return sendJson(400, {
+        success: false,
+        errorCode: 'BAD_REQUEST',
+        data: null,
+        message: '잘못된 요청입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: { isDuplicated: isNicknameTaken(nickname) } satisfies NicknameCheckResponse,
+      message: '닉네임 중복확인 요청이 성공했습니다.',
+    });
+  }
+
   if (req.method === 'POST' && req.url === '/api/auth/signup') {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
@@ -477,7 +505,7 @@ const server = http.createServer((req, res) => {
           message: '이미 사용 중인 아이디입니다.',
         });
       }
-      if (memberIds.has(nickname) || bots.some((bot) => bot.nickname === nickname)) {
+      if (isNicknameTaken(nickname)) {
         return sendJson(409, {
           success: false,
           errorCode: 'DUPLICATE_NICKNAME',
