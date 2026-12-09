@@ -9,7 +9,7 @@ import type {
   SocialLoginRequest,
   SocialSignupRequest,
 } from '../src/types/auth';
-import type { NicknameCheckResponse } from '../src/types/member';
+import type { MyInfoResponse, NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -89,6 +89,7 @@ const accounts = new Map<string, { password: string; memberId: number; nickname:
 // 목업: 인가코드 하나를 카카오 계정 하나로 취급
 const socialMembers = new Map<string, { memberId: number; nickname: string }>();
 const REGISTER_TOKEN_PREFIX = 'register:';
+const profiles = new Map<number, { name: string; age: number }>();
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
@@ -511,6 +512,35 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  if (req.method === 'GET' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId === undefined) {
+      return sendJson(404, {
+        success: false,
+        errorCode: 'MEMBER_NOT_FOUND',
+        data: null,
+        message: '존재하지 않는 회원입니다.',
+      });
+    }
+    const { name, age } = profiles.get(memberId) ?? { name: token, age: 10 };
+    const equippedItem = participants.get(memberId)?.equippedItem;
+    return sendJson(200, {
+      success: true,
+      data: {
+        memberId,
+        name,
+        nickname: token,
+        age,
+        equippedItemList: equippedItem
+          ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
+          : [],
+      } satisfies MyInfoResponse,
+      message: '내 정보 조회 요청이 성공했습니다.',
+    });
+  }
+
   const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
   if (req.method === 'GET' && pathname === '/api/members/nickname-check') {
     const nickname = searchParams.get('nickname') ?? '';
@@ -530,6 +560,10 @@ const server = http.createServer((req, res) => {
   }
 
   const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+  const saveProfile = (memberId: number, name: unknown, age: unknown) => {
+    if (isText(name) && isInt(age)) profiles.set(memberId, { name, age });
+  };
 
   const readJson = <T>(handle: (body: { [K in keyof T]?: unknown }) => void) => {
     let raw = '';
@@ -690,7 +724,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && req.url === '/api/auth/social/signup') {
-    return readJson<SocialSignupRequest>(({ registerToken, nickname }) => {
+    return readJson<SocialSignupRequest>(({ registerToken, nickname, name, age }) => {
       if (!isText(registerToken) || !isText(nickname)) {
         return sendJson(400, {
           success: false,
@@ -728,13 +762,14 @@ const server = http.createServer((req, res) => {
       }
       const memberId = nextMemberId++;
       memberIds.set(nickname, memberId);
+      saveProfile(memberId, name, age);
       socialMembers.set(socialId, { memberId, nickname });
       sendAuthToken(201, memberId, nickname, '소셜 회원가입 요청이 성공했습니다.');
     });
   }
 
   if (req.method === 'POST' && req.url === '/api/auth/signup') {
-    return readJson<SignupRequest>(({ loginId, password = '', nickname }) => {
+    return readJson<SignupRequest>(({ loginId, password = '', nickname, name, age }) => {
       if (!isText(loginId) || !isText(nickname) || typeof password !== 'string') {
         return sendJson(400, {
           success: false,
@@ -766,6 +801,7 @@ const server = http.createServer((req, res) => {
 
       const memberId = nextMemberId++;
       memberIds.set(nickname, memberId);
+      saveProfile(memberId, name, age);
       accounts.set(loginId.toLowerCase(), { password, memberId, nickname });
       sendAuthToken(201, memberId, nickname, '회원가입 요청이 성공했습니다.');
     });
