@@ -407,8 +407,12 @@ setInterval(() => {
 
 // 서버 실행
 const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // withCredentials 요청은 * 대신 요청 origin을 그대로 허용해야 함
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
 
   const sendJson = (status: number, body: ApiResponse<unknown>) => {
@@ -419,7 +423,12 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/api/plaza/participants') {
     // 목업: Bearer ~ 만 있으면 통과
     if (!req.headers.authorization?.startsWith('Bearer ')) {
-      return sendJson(401, { success: false, data: null, message: '로그인이 필요합니다.' });
+      return sendJson(401, {
+        success: false,
+        errorCode: 'UNAUTHORIZED',
+        data: null,
+        message: '로그인이 필요합니다.',
+      });
     }
     const list = [...participants.values()];
     const snapshot: PlazaSnapshot = {
