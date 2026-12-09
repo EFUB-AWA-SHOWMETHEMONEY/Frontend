@@ -2,7 +2,6 @@
 import Image from 'next/image';
 import { useCallback, useState } from 'react';
 import ProfilePanel from './ProfilePanel';
-import { mockMemberAccount } from '@/constants/member';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
 
 export interface HeaderProps {
@@ -57,14 +56,7 @@ export default function Header({ nickname, balance }: HeaderProps) {
           </div>
           <Image src="/assets/ui/mail.svg" alt="우편함" width={44} height={34} />
         </div>
-        {profileOpen && (
-          <ProfilePanel
-            name={mockMemberAccount.name}
-            nickname={nickname}
-            age={mockMemberAccount.age}
-            onClose={closeProfile}
-          />
-        )}
+        {profileOpen && <ProfilePanel onClose={closeProfile} />}
       </header>
     </>
   );
