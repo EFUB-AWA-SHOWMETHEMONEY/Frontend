@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApiResponse } from '../src/types/api';
+import type { AuthTokenResponse, SignupRequest } from '../src/types/auth';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -76,6 +77,7 @@ function nextSeq(memberId: number) {
 
 const memberIds = new Map<string, number>();
 let nextMemberId = 1001; // 봇 1-3, 유저 1001-
+const signedUpLoginIds = new Set<string>(); // 소문자로 저장해 대소문자 무시
 
 let messageSeq = 0;
 
@@ -441,6 +443,71 @@ const server = http.createServer((req, res) => {
       data: snapshot,
       message: '광장 참여자 조회 요청이 성공했습니다.',
     });
+  }
+
+  if (req.method === 'POST' && req.url === '/api/auth/signup') {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', () => {
+      let body: Partial<SignupRequest>;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: '잘못된 요청입니다.',
+        });
+      }
+      const { loginId, nickname } = body;
+      if (!loginId || !nickname) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: !loginId ? 'loginId: 아이디는 필수입니다.' : 'nickname: 닉네임은 필수입니다.',
+        });
+      }
+      if (signedUpLoginIds.has(loginId.toLowerCase())) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_LOGIN_ID',
+          data: null,
+          message: '이미 사용 중인 아이디입니다.',
+        });
+      }
+      if (memberIds.has(nickname) || bots.some((bot) => bot.nickname === nickname)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+
+      signedUpLoginIds.add(loginId.toLowerCase());
+      const memberId = nextMemberId++;
+      memberIds.set(nickname, memberId);
+      const expiresIn = 3600;
+      // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
+      res.setHeader(
+        'Set-Cookie',
+        'refreshToken=mock-refresh-token; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600',
+      );
+      return sendJson(201, {
+        success: true,
+        data: {
+          memberId,
+          nickname,
+          accessToken: nickname,
+          expiresIn,
+          expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString().slice(0, 19),
+        } satisfies AuthTokenResponse,
+        message: '회원가입 요청이 성공했습니다.',
+      });
+    });
+    return;
   }
   res.writeHead(404).end();
 });
