@@ -17,6 +17,7 @@ interface MemberState extends ShopState, MemberProfile {
   hydrated: boolean;
   finishHydration: () => void;
   updateProfile: (profile: MemberProfile) => boolean;
+  resetProfile: () => void;
   subscribeToBank: (
     productId: string,
     amount: number,
@@ -52,10 +53,15 @@ export const createMemberStore = (storage?: StateStorage) => {
           subscriptions: [],
           hydrated: false,
           finishHydration: () => set({ hydrated: true }),
+          // TODO: 회원 정보 수정 API 연동 전까지 로컬 저장만 함
           updateProfile: (profile) => {
             if (!get().hydrated) return false;
             set(profile);
             return true;
+          },
+          resetProfile: () => {
+            const { name, nickname, age } = mockMemberAccount;
+            set({ name, nickname, age });
           },
           purchase: (id) =>
             get().hydrated ? shop.purchase(id) : { ok: false, reason: 'not-ready' },

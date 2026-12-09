@@ -3,7 +3,7 @@ const VARIANTS = {
   hat: 'bg-badge-hat',
   face: 'bg-badge-face',
   trade: 'bg-badge-trade',
-  saving: 'bg-badge-hat',
+  saving: 'bg-badge-saving',
   notice: 'bg-coral',
 } as const;
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

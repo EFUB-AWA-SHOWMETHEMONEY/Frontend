@@ -9,6 +9,7 @@ interface NotificationState {
   markRead: (id: string) => void;
   remove: (id: string) => void;
   setEnabled: (enabled: boolean) => void;
+  reset: () => void;
 }
 
 export const notificationStore = createStore<NotificationState>()(
@@ -23,6 +24,7 @@ export const notificationStore = createStore<NotificationState>()(
       remove: (id) =>
         set((state) => ({ notifications: state.notifications.filter((n) => n.id !== id) })),
       setEnabled: (enabled) => set({ enabled }),
+      reset: () => set({ notifications: createMockNotifications(), enabled: false }),
     }),
     {
       name: 'moamoa-notification-mock-v1',

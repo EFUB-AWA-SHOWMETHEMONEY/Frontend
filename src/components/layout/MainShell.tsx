@@ -45,10 +45,12 @@ export default function MainShell({ children }: { children: ReactNode }) {
       </AuctionViewport>
     );
   }
-  const designPage = DESIGN_PAGES[pathname];
-  if (designPage) {
+  const designPath = Object.keys(DESIGN_PAGES).find(
+    (path) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)),
+  );
+  if (designPath) {
     return (
-      <DesignViewport {...designPage}>
+      <DesignViewport {...DESIGN_PAGES[designPath]}>
         {header}
         <main>{children}</main>
       </DesignViewport>

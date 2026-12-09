@@ -17,14 +17,9 @@ export function useHeaderScale() {
       setWindowScale(
         viewportScale(root.clientWidth, window.innerHeight, DESIGN_WIDTH, DESIGN_HEIGHT),
       );
-    const observer = new ResizeObserver(fit);
-    observer.observe(root);
     window.addEventListener('resize', fit);
     fit();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', fit);
-    };
+    return () => window.removeEventListener('resize', fit);
   }, [canvasZoom]);
 
   return canvasZoom ?? windowScale;

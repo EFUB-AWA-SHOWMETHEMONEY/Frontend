@@ -24,6 +24,7 @@ export default function Header({ nickname, balance }: HeaderProps) {
   return (
     <>
       {openPanel && (
+        // 화면 틀의 transform 안에서는 fixed가 틀 기준이 되므로, 틀보다 넉넉히 키워 화면 전체를 덮음
         <div aria-hidden className="fixed -inset-[100vmax] z-20 bg-black/30" onClick={closePanel} />
       )}
       <header
