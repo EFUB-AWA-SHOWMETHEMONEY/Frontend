@@ -10,7 +10,11 @@ import type {
   SocialSignupRequest,
 } from '../src/types/auth';
 import type { AttendanceResponse } from '../src/types/attendance';
-import type { MoaNotification, NotificationListResponse } from '../src/types/notification';
+import type {
+  MoaNotification,
+  NotificationListResponse,
+  NotificationSettingResponse,
+} from '../src/types/notification';
 import type {
   MyInfoResponse,
   MyMoneyResponse,
@@ -112,6 +116,7 @@ const toKstDateTime = (time: number) =>
 
 const notifications = new Map<number, (MoaNotification & { expired: boolean })[]>();
 let nextNotificationId = 1;
+const alarmEnabled = new Map<number, boolean>();
 function getNotifications(memberId: number) {
   let list = notifications.get(memberId);
   if (!list) {
@@ -595,6 +600,7 @@ const server = http.createServer((req, res) => {
     moneys.delete(memberId);
     attendedOn.delete(memberId);
     notifications.delete(memberId);
+    alarmEnabled.delete(memberId);
     refreshTokens.delete(memberId);
     for (const [loginId, account] of accounts) {
       if (account.memberId === memberId) accounts.delete(loginId);
@@ -830,6 +836,29 @@ const server = http.createServer((req, res) => {
         success: true,
         data: getMyInfo(token, memberId),
         message: '내 정보 수정 요청이 성공했습니다.',
+      });
+    });
+  }
+
+  if (req.method === 'PUT' && req.url === '/api/notifications') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    return readJson<{ enabled: boolean }>(({ enabled }) => {
+      if (typeof enabled !== 'boolean') {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: 'enabled 값이 필요합니다.',
+        });
+      }
+      alarmEnabled.set(memberId, enabled);
+      sendJson(200, {
+        success: true,
+        data: { memberId, enabled } satisfies NotificationSettingResponse,
+        message: '알림 설정 변경에 성공했습니다.',
       });
     });
   }
