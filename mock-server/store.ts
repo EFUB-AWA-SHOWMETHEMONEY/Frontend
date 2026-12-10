@@ -50,6 +50,11 @@ export function deleteMember(token: string, memberId: number) {
   }
 }
 
+// 본문을 기다리는 사이 탈퇴·재가입했는지 확인
+export function isActiveMember(token: string, memberId: number) {
+  return memberIds.get(token) === memberId;
+}
+
 export function currentNickname(token: string, memberId: number) {
   return nicknames.get(memberId) ?? token;
 }

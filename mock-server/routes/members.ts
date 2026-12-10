@@ -11,6 +11,7 @@ import {
   currentNickname,
   deleteMember,
   INITIAL_MONEY,
+  isActiveMember,
   isNicknameTaken,
   moneys,
   nicknames,
@@ -55,6 +56,9 @@ export const memberRoutes: Route[] = [
       if (!me) return;
       const { token, memberId } = me;
       ctx.readJson<UpdateMyInfoRequest>(({ nickname, age }) => {
+        if (!isActiveMember(token, memberId)) {
+          return ctx.fail(404, 'MEMBER_NOT_FOUND', '존재하지 않는 회원입니다.');
+        }
         if ((nickname ?? null) === null && (age ?? null) === null) {
           return ctx.badRequest();
         }

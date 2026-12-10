@@ -30,6 +30,10 @@ function handleFrame(client: Client, frame: Frame) {
   switch (frame.command) {
     case 'CONNECT':
     case 'STOMP': {
+      if (client.authenticated) {
+        sendError(client, 'BAD_REQUEST', '이미 인증된 연결입니다.');
+        return;
+      }
       // 현재 목업: "Bearer ~"만 있으면 통과
       const auth = frame.headers['Authorization'] ?? frame.headers['authorization'];
       const token = auth?.replace(/^Bearer\s+/, '').trim();

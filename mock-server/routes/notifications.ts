@@ -4,7 +4,7 @@ import type {
   NotificationSettingResponse,
 } from '../../src/types/notification';
 import type { Route } from '../http';
-import { alarmEnabled, notifications } from '../store';
+import { alarmEnabled, isActiveMember, notifications } from '../store';
 import { toKstDateTime } from '../utils';
 
 const NOTIFICATION_EXPIRE_DAYS = 30;
@@ -91,6 +91,9 @@ export const notificationRoutes: Route[] = [
       const me = ctx.authMember();
       if (!me) return;
       ctx.readJson<{ enabled: boolean }>(({ enabled }) => {
+        if (!isActiveMember(me.token, me.memberId)) {
+          return ctx.fail(404, 'MEMBER_NOT_FOUND', '존재하지 않는 회원입니다.');
+        }
         if (typeof enabled !== 'boolean') {
           return ctx.badRequest('enabled 값이 필요합니다.');
         }

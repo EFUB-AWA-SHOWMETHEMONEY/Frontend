@@ -6,9 +6,9 @@ import {
   type MovePayload,
   type PlazaParticipant,
 } from '../../src/types/socket';
-import { currentNickname, moveSeqs, participants } from '../store';
+import { currentNickname, isActiveMember, moveSeqs, participants } from '../store';
 import { clamp, isInt, parseJsonObject } from '../utils';
-import { broadcastPlaza, sendError, type Client } from './clients';
+import { broadcastPlaza, clients, sendError, type Client } from './clients';
 
 export const MOVE_INTERVAL_MS = 100;
 const CHAT_MAX_LENGTH = 100;
@@ -90,6 +90,7 @@ export function handleChat(client: Client, body: string) {
 // 구독 시작 시 광장 입장 처리
 function joinPlaza(client: Client) {
   if (client.inPlaza) return;
+  if (!isActiveMember(client.nickname, client.memberId)) return; // 탈퇴한 회원은 재입장 불가
   client.inPlaza = true;
   const replaced = plazaSessions.has(client.memberId);
   plazaSessions.set(client.memberId, client);
@@ -118,10 +119,13 @@ export function leavePlaza(client: Client) {
   broadcastPlaza({ type: 'user_left', memberId: client.memberId, ts: Date.now() });
 }
 
-// 탈퇴 시: 연결은 남아 있어도 광장에서는 즉시 퇴장
+// 탈퇴 시: 연결은 남아 있어도 광장에서는 즉시 퇴장 (교체된 탭 포함)
 export function removeFromPlaza(memberId: number) {
   const session = plazaSessions.get(memberId);
   if (session) leavePlaza(session);
+  for (const client of clients) {
+    if (client.memberId === memberId) client.inPlaza = false;
+  }
 }
 
 // 구독 목록이 바뀔 때마다 호출: 광장 구독이 하나라도 있으면 입장, 하나도 없으면 퇴장
