@@ -41,7 +41,7 @@ export default function PlazaView() {
   const nickname = myNickname ?? fallbackNickname ?? '';
   const [justLoggedIn] = useState(() => !authStore.getState().plazaWelcomed);
   const [showWelcome, setShowWelcome] = useState(justLoggedIn);
-  const attendance = useAttendanceReward(justLoggedIn);
+  const attendance = useAttendanceReward();
   const [rewardToastDone, setRewardToastDone] = useState(false);
   const showReward = !showWelcome && attendance.isSuccess && !rewardToastDone;
 

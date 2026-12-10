@@ -662,7 +662,7 @@ const server = http.createServer((req, res) => {
     if (token === null) return;
     const memberId = findMember(token);
     if (memberId === null) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
     if (attendedOn.get(memberId) === today) {
       return sendJson(409, {
         success: false,

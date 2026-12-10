@@ -20,6 +20,7 @@ export interface HeaderProps {
 }
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
+  const balanceText = balance === undefined ? '-' : balance.toLocaleString('ko-KR');
   const { species, item } = useMyCharacter();
   const notifications = useNotifications();
   const notificationEnabled = useStore(notificationStore, (state) => state.enabled);
@@ -72,10 +73,10 @@ export default function Header({ nickname, balance }: HeaderProps) {
           <div
             role="group"
             className="flex min-w-[148px] items-center justify-between gap-6 rounded-full bg-cream px-3 py-[7px] text-2xl leading-7"
-            aria-label={`보유금 ${balance?.toLocaleString('ko-KR') ?? ''}`}
+            aria-label={balance === undefined ? '보유금 불러오는 중' : `보유금 ${balanceText}`}
           >
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
-            <span>{balance?.toLocaleString('ko-KR')}</span>
+            <span>{balanceText}</span>
           </div>
           <button
             type="button"

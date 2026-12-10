@@ -1,20 +1,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useStore } from 'zustand';
 import { claimAttendance } from '@/api/attendance';
+import { ApiError } from '@/api/client';
 import { MY_MONEY_QUERY_KEY } from '@/hooks/useMyMoney';
+import { authStore } from '@/stores/authStore';
 
-// 보상 지급 요청이라 한 번만 보내야 해서, 캐시에 결과를 두고 다시 요청하지 않음
-// 이미 받은 날은 409로 실패하므로 data가 없으면 보상 없음
-export function useAttendanceReward(enabled: boolean) {
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const todayInKst = () => new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
+
+// 로그인 유지 중 날짜가 바뀌어도 받을 수 있도록 로그인이 아닌 KST 날짜 기준으로 하루 한 번 요청
+export function useAttendanceReward() {
   const queryClient = useQueryClient();
+  const [today] = useState(todayInKst);
+  const attendedOn = useStore(authStore, (state) => state.attendedOn);
 
   return useQuery({
-    queryKey: ['attendance'],
+    queryKey: ['attendance', today],
     queryFn: async () => {
-      const result = await claimAttendance();
-      void queryClient.invalidateQueries({ queryKey: MY_MONEY_QUERY_KEY });
-      return result;
+      try {
+        const result = await claimAttendance();
+        authStore.getState().markAttended(today);
+        void queryClient.invalidateQueries({ queryKey: MY_MONEY_QUERY_KEY });
+        return result;
+      } catch (error) {
+        if (error instanceof ApiError && error.errorCode === 'ALREADY_ATTENDED') {
+          authStore.getState().markAttended(today);
+        }
+        throw error;
+      }
     },
-    enabled,
+    enabled: attendedOn !== today,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
