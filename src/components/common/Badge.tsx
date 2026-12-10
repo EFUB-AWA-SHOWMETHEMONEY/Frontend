@@ -5,6 +5,7 @@ const VARIANTS = {
   trade: 'bg-badge-trade',
   saving: 'bg-badge-saving',
   notice: 'bg-coral',
+  auction: 'bg-coral',
 } as const;
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant: keyof typeof VARIANTS;

@@ -6,6 +6,7 @@ import ProfilePanel from './ProfilePanel';
 import CharacterAvatar from '@/components/common/CharacterAvatar';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { useNotifications } from '@/hooks/useNotifications';
 import { headerPanelStore } from '@/stores/headerPanelStore';
 
 type HeaderPanelKey = 'profile' | 'notification';
@@ -17,6 +18,7 @@ export interface HeaderProps {
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
   const { species, item } = useMyCharacter();
+  const unreadCount = useNotifications().data?.unreadCount ?? 0;
   const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);
   const closePanel = useCallback(() => setOpenPanel(null), []);
   const togglePanel = (panel: HeaderPanelKey) =>
@@ -62,13 +64,21 @@ export default function Header({ nickname, balance }: HeaderProps) {
           </div>
           <button
             type="button"
-            aria-label="알림"
+            aria-label={unreadCount > 0 ? `알림, 안 읽은 알림 ${unreadCount}개` : '알림'}
             aria-haspopup="dialog"
             aria-expanded={openPanel === 'notification'}
             onClick={() => togglePanel('notification')}
-            className="shrink-0 cursor-pointer"
+            className="relative shrink-0 cursor-pointer"
           >
             <Image src="/assets/ui/mail.svg" alt="" width={44} height={34} />
+            {unreadCount > 0 && (
+              <span
+                aria-hidden
+                className="absolute -top-2.5 -right-3 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-ivory bg-red px-1.5 text-sm leading-none text-white"
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </button>
         </div>
         {openPanel === 'profile' && <ProfilePanel onClose={closePanel} />}
