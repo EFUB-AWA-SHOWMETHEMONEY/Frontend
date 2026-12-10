@@ -49,4 +49,19 @@ export const inventoryRoutes: Route[] = [
       );
     },
   },
+  {
+    method: 'GET',
+    path: '/api/inventory/search',
+    handle: (ctx) => {
+      const me = ctx.authMember();
+      if (!me) return;
+      const keyword = ctx.searchParams.get('keyword')?.trim() ?? '';
+      if (keyword === '') return ctx.badRequest('검색어가 필요합니다.');
+      const inventoryList = getInventory(me.memberId).filter((item) => item.name.includes(keyword));
+      ctx.ok(
+        { inventoryList, totalCount: inventoryList.length } satisfies InventoryResponse,
+        '아이템 검색 요청이 성공했습니다.',
+      );
+    },
+  },
 ];
