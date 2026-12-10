@@ -7,14 +7,31 @@ import Button, { buttonStyles } from '@/components/common/Button';
 import Character from '@/components/common/Character';
 import Input from '@/components/common/Input';
 import Toast from '@/components/common/Toast';
-import { PIXELATED_ITEM_DIR, type CharacterItemKey } from '@/constants/character';
+import {
+  CHARACTER_ITEMS,
+  PIXELATED_ITEM_DIR,
+  type CharacterItemKey,
+  type Species,
+} from '@/constants/character';
 import { findProduct, type ShopProduct } from '@/constants/shop';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { useShopStore } from '@/hooks/useShopStore';
+import { getCharacterTop } from '@/utils/character';
 
 const COLUMNS = 5;
 const MIN_SLOTS = COLUMNS * 2;
 const TOAST_DURATION_MS = 3000;
+const PREVIEW_SCALE = 16;
+const PREVIEW_DIRECTION = 'left';
+const PREVIEW_TOP = 7;
+
+// 아이템을 바꿔도 캐릭터가 움직이지 않도록 가장 높이 올라가는 아이템 기준으로 내림
+const previewTop = (species: Species) => {
+  const tops = (Object.keys(CHARACTER_ITEMS) as CharacterItemKey[]).map((key) =>
+    getCharacterTop(species, PREVIEW_DIRECTION, key),
+  );
+  return PREVIEW_TOP + Math.max(0, -Math.min(...tops)) * PREVIEW_SCALE;
+};
 
 export default function MyHomeMain() {
   const { species, item: equippedItem } = useMyCharacter();
@@ -59,14 +76,15 @@ export default function MyHomeMain() {
             unoptimized
             className="object-cover [image-rendering:pixelated]"
           />
-          <Character
-            species={species}
-            item={wornItem}
-            direction="left"
-            scale={16}
-            label="내 캐릭터"
-            className="absolute top-[7px] left-[79px]"
-          />
+          <div className="absolute left-[79px]" style={{ top: previewTop(species) }}>
+            <Character
+              species={species}
+              item={wornItem}
+              direction={PREVIEW_DIRECTION}
+              scale={PREVIEW_SCALE}
+              label="내 캐릭터"
+            />
+          </div>
         </div>
         <div className="flex h-full min-w-0 flex-1 flex-col gap-10">
           <div className="flex items-center gap-10">
