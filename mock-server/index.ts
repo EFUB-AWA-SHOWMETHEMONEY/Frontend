@@ -9,7 +9,12 @@ import type {
   SocialLoginRequest,
   SocialSignupRequest,
 } from '../src/types/auth';
-import type { MyInfoResponse, MyMoneyResponse, NicknameCheckResponse } from '../src/types/member';
+import type {
+  MyInfoResponse,
+  MyMoneyResponse,
+  NicknameCheckResponse,
+  UpdateMyInfoRequest,
+} from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -90,6 +95,8 @@ const accounts = new Map<string, { password: string; memberId: number; nickname:
 const socialMembers = new Map<string, { memberId: number; nickname: string }>();
 const REGISTER_TOKEN_PREFIX = 'register:';
 const profiles = new Map<number, { name: string; age: number }>();
+// 목업: 액세스 토큰은 가입할 때의 닉네임으로 유지하고, 수정한 닉네임은 따로 보관
+const nicknames = new Map<number, string>();
 const INITIAL_MONEY = 1000;
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
@@ -427,12 +434,19 @@ setInterval(() => {
   });
 }, 8000);
 
+function currentNickname(token: string, memberId: number) {
+  return nicknames.get(memberId) ?? token;
+}
+
 // 대소문자만 다른 닉네임도 중복, 만료 테스트용 토큰 값은 닉네임으로 사용 불가
-function isNicknameTaken(nickname: string) {
+function isNicknameTaken(nickname: string, exceptMemberId?: number) {
   const target = nickname.toLowerCase();
   return (
     target === EXPIRED_ACCESS_TOKEN ||
-    [...memberIds.keys()].some((name) => name.toLowerCase() === target) ||
+    [...memberIds].some(
+      ([token, memberId]) =>
+        memberId !== exceptMemberId && currentNickname(token, memberId).toLowerCase() === target,
+    ) ||
     bots.some((bot) => bot.nickname.toLowerCase() === target)
   );
 }
@@ -522,6 +536,7 @@ const server = http.createServer((req, res) => {
     }
     memberIds.delete(token);
     profiles.delete(memberId);
+    nicknames.delete(memberId);
     refreshTokens.delete(memberId);
     for (const [loginId, account] of accounts) {
       if (account.memberId === memberId) accounts.delete(loginId);
@@ -551,31 +566,41 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  const findMember = (token: string): number | null => {
+    const memberId = memberIds.get(token);
+    if (memberId !== undefined) return memberId;
+    sendJson(404, {
+      success: false,
+      errorCode: 'MEMBER_NOT_FOUND',
+      data: null,
+      message: '존재하지 않는 회원입니다.',
+    });
+    return null;
+  };
+
+  const getMyInfo = (token: string, memberId: number): MyInfoResponse => {
+    const nickname = currentNickname(token, memberId);
+    const { name, age } = profiles.get(memberId) ?? { name: nickname, age: 10 };
+    const equippedItem = participants.get(memberId)?.equippedItem;
+    return {
+      memberId,
+      name,
+      nickname,
+      age,
+      equippedItemList: equippedItem
+        ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
+        : [],
+    };
+  };
+
   if (req.method === 'GET' && req.url === '/api/members/me') {
     const token = authenticate();
     if (token === null) return;
-    const memberId = memberIds.get(token);
-    if (memberId === undefined) {
-      return sendJson(404, {
-        success: false,
-        errorCode: 'MEMBER_NOT_FOUND',
-        data: null,
-        message: '존재하지 않는 회원입니다.',
-      });
-    }
-    const { name, age } = profiles.get(memberId) ?? { name: token, age: 10 };
-    const equippedItem = participants.get(memberId)?.equippedItem;
+    const memberId = findMember(token);
+    if (memberId === null) return;
     return sendJson(200, {
       success: true,
-      data: {
-        memberId,
-        name,
-        nickname: token,
-        age,
-        equippedItemList: equippedItem
-          ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
-          : [],
-      } satisfies MyInfoResponse,
+      data: getMyInfo(token, memberId),
       message: '내 정보 조회 요청이 성공했습니다.',
     });
   }
@@ -644,6 +669,55 @@ const server = http.createServer((req, res) => {
       handle(body);
     });
   };
+
+  if (req.method === 'PATCH' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    return readJson<UpdateMyInfoRequest>(({ nickname, age }) => {
+      if ((nickname ?? null) === null && (age ?? null) === null) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: '잘못된 요청입니다.',
+        });
+      }
+      const errors = [
+        nickname != null &&
+          (typeof nickname !== 'string' || nickname.trim() === '' || nickname.length > 10) &&
+          'nickname: 닉네임은 1~10자여야 합니다.',
+        age != null && (!isInt(age) || age < 1) && 'age: 나이는 1 이상이어야 합니다.',
+      ].filter(Boolean);
+      if (errors.length > 0) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: errors.join(', '),
+        });
+      }
+      if (typeof nickname === 'string' && isNicknameTaken(nickname, memberId)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+      if (typeof nickname === 'string') nicknames.set(memberId, nickname);
+      if (isInt(age)) {
+        const profile = profiles.get(memberId) ?? { name: currentNickname(token, memberId), age };
+        profiles.set(memberId, { ...profile, age });
+      }
+      sendJson(200, {
+        success: true,
+        data: getMyInfo(token, memberId),
+        message: '내 정보 수정 요청이 성공했습니다.',
+      });
+    });
+  }
 
   const sendAuthToken = (
     status: number,
