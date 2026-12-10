@@ -96,6 +96,8 @@ const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
 // 이 값을 액세스 토큰으로 보내면 만료 응답 (자동 재발급 테스트용)
 const EXPIRED_ACCESS_TOKEN = 'expired';
+// 이 닉네임으로 가입한 회원은 탈퇴 시 409 응답 (진행 중인 경매·거래가 있는 경우 테스트용)
+const WITHDRAWAL_BLOCKED_NICKNAME = 'busy';
 
 let messageSeq = 0;
 
@@ -496,6 +498,42 @@ const server = http.createServer((req, res) => {
       'refreshToken=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
     );
     return sendJson(200, { success: true, data: null, message: '로그아웃 요청이 성공했습니다.' });
+  }
+
+  if (req.method === 'DELETE' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId === undefined) {
+      return sendJson(404, {
+        success: false,
+        errorCode: 'MEMBER_NOT_FOUND',
+        data: null,
+        message: '존재하지 않는 회원입니다.',
+      });
+    }
+    if (token === WITHDRAWAL_BLOCKED_NICKNAME) {
+      return sendJson(409, {
+        success: false,
+        errorCode: 'WITHDRAWAL_NOT_ALLOWED',
+        data: null,
+        message: '진행 중인 경매 또는 거래가 있어 탈퇴할 수 없습니다.',
+      });
+    }
+    memberIds.delete(token);
+    profiles.delete(memberId);
+    refreshTokens.delete(memberId);
+    for (const [loginId, account] of accounts) {
+      if (account.memberId === memberId) accounts.delete(loginId);
+    }
+    for (const [socialId, member] of socialMembers) {
+      if (member.memberId === memberId) socialMembers.delete(socialId);
+    }
+    res.setHeader(
+      'Set-Cookie',
+      'refreshToken=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    );
+    return sendJson(200, { success: true, data: null, message: '회원 탈퇴 요청이 성공했습니다.' });
   }
 
   if (req.method === 'GET' && req.url === '/api/plaza/participants') {
