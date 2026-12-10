@@ -1,38 +1,42 @@
 'use client';
 import Image from 'next/image';
 import { useId, useState, type SubmitEvent } from 'react';
-import { useStore } from 'zustand';
 import Button from '@/components/common/Button';
 import Character from '@/components/common/Character';
 import DuplicateCheckButton from '@/components/common/DuplicateCheckButton';
-import { AGE_OPTIONS, NAME_MAX_LENGTH, NICKNAME_MAX_LENGTH } from '@/constants/signup';
+import { AGE_OPTIONS, NICKNAME_MAX_LENGTH } from '@/constants/signup';
 import { useLogout } from '@/hooks/useLogout';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { useMyInfo } from '@/hooks/useMyInfo';
 import {
   NICKNAME_CHECK_MESSAGES,
   canRequestNicknameCheck,
   useNicknameCheck,
 } from '@/hooks/useNicknameCheck';
-import { memberStore, type MemberProfile } from '@/stores/memberStore';
+import { isDuplicateNicknameError, useUpdateMyInfo } from '@/hooks/useUpdateMyInfo';
+import type { MemberProfile, UpdateMyInfoRequest } from '@/types/member';
 import HeaderPanel from './HeaderPanel';
+import WithdrawDialog from './WithdrawDialog';
 
 const CARD_CLASS =
   'flex items-center gap-4 overflow-hidden rounded-xl border-[3px] border-brown-muted bg-white px-5 py-3 text-xl whitespace-nowrap';
 const EDIT_CARD_CLASS = `${CARD_CLASS} focus-within:border-brown-dark`;
+const READONLY_CARD_CLASS =
+  'flex items-center gap-4 overflow-hidden rounded-xl border-[3px] border-brown-light bg-cream px-5 py-3 text-xl whitespace-nowrap';
 const EDIT_INPUT_CLASS = 'min-w-0 flex-1 bg-transparent text-[#1c1b1f] outline-none';
 
 export default function ProfilePanel({ onClose }: { onClose: () => void }) {
   const logout = useLogout();
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
   const { species, item } = useMyCharacter();
+  const myInfo = useMyInfo();
   const [editing, setEditing] = useState(false);
-  const name = useStore(memberStore, (state) => state.name);
-  const nickname = useStore(memberStore, (state) => state.nickname);
-  const age = useStore(memberStore, (state) => state.age);
+  const profile = myInfo.data;
 
   const rows = [
-    { label: '이름', value: name },
-    { label: '닉네임', value: nickname },
-    { label: '나이', value: `만 ${age}세` },
+    { label: '이름', value: profile?.name },
+    { label: '닉네임', value: profile?.nickname },
+    { label: '나이', value: profile && `만 ${profile.age}세` },
   ];
 
   return (
@@ -45,8 +49,9 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           type="button"
           aria-label="프로필 수정"
           aria-pressed={editing}
+          disabled={!profile}
           onClick={() => setEditing((value) => !value)}
-          className="size-8 shrink-0 cursor-pointer"
+          className="size-8 shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-50"
         >
           <Image src="/assets/ui/edit.svg" alt="" width={32} height={32} />
         </button>
@@ -64,33 +69,49 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           <Character species={species} item={item} direction="left" scale={12} label="내 캐릭터" />
         </div>
       </div>
-      {editing ? (
+      {editing && profile ? (
         <ProfileEditForm
-          profile={{ name, nickname, age }}
+          profile={profile}
           onCancel={() => setEditing(false)}
-          onSave={(profile) => {
-            if (memberStore.getState().updateProfile(profile)) setEditing(false);
-          }}
+          onSaved={() => setEditing(false)}
         />
       ) : (
         <>
-          <dl className="flex flex-col gap-5">
+          <dl aria-busy={myInfo.isPending} className="flex flex-col gap-5">
             {rows.map(({ label, value }) => (
               <div key={label} className={CARD_CLASS}>
                 <dt className="text-brown-muted">{label}</dt>
-                <dd className="truncate text-[#1c1b1f]">{value}</dd>
+                <dd className="truncate text-[#1c1b1f]">
+                  {myInfo.isPending ? <span className="text-brown-light">불러오는 중</span> : value}
+                </dd>
               </div>
             ))}
           </dl>
+          {myInfo.isError && (
+            <p role="alert" className="text-sm text-red">
+              내 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요
+            </p>
+          )}
           <div className="mt-auto flex flex-col items-end gap-2 text-xl">
-            <button
-              type="button"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-              className="cursor-pointer text-brown-muted hover:underline disabled:cursor-default disabled:no-underline"
-            >
-              {logout.isPending ? '로그아웃 중' : '로그아웃'}
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
+                className="cursor-pointer text-brown-muted hover:underline disabled:cursor-default disabled:no-underline"
+              >
+                {logout.isPending ? '로그아웃 중' : '로그아웃'}
+              </button>
+              <span aria-hidden className="h-5 w-0.5 bg-brown-light" />
+              <button
+                type="button"
+                disabled={logout.isPending}
+                onClick={() => setConfirmingWithdraw(true)}
+                className="cursor-pointer text-red hover:underline disabled:cursor-default disabled:no-underline"
+              >
+                탈퇴
+              </button>
+            </div>
             {logout.isError && (
               <p role="alert" className="text-sm text-red">
                 로그아웃에 실패했어요. 다시 시도해 주세요
@@ -99,6 +120,7 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+      {confirmingWithdraw && <WithdrawDialog onClose={() => setConfirmingWithdraw(false)} />}
     </HeaderPanel>
   );
 }
@@ -106,56 +128,62 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
 interface ProfileEditFormProps {
   profile: MemberProfile;
   onCancel: () => void;
-  onSave: (profile: MemberProfile) => void;
+  onSaved: () => void;
 }
 
-function ProfileEditForm({ profile, onCancel, onSave }: ProfileEditFormProps) {
-  const [name, setName] = useState(profile.name);
+function ProfileEditForm({ profile, onCancel, onSaved }: ProfileEditFormProps) {
+  const update = useUpdateMyInfo();
   const [nickname, setNickname] = useState(profile.nickname);
   const [age, setAge] = useState(String(profile.age));
   const nicknameMessageId = useId();
 
-  const trimmedName = name.trim();
   const trimmedNickname = nickname.trim();
   const nicknameChanged = trimmedNickname !== profile.nickname;
+  const needsNicknameCheck = trimmedNickname.toLowerCase() !== profile.nickname.toLowerCase();
+  const nicknameRejected =
+    isDuplicateNicknameError(update.error) && update.variables?.nickname === trimmedNickname;
   const nicknameCheck = useNicknameCheck(trimmedNickname);
   const isNicknameTooLong = trimmedNickname.length > NICKNAME_MAX_LENGTH;
   const isNicknameFormatValid = trimmedNickname !== '' && !isNicknameTooLong;
   const nicknameMessage = isNicknameTooLong
     ? { text: `닉네임은 ${NICKNAME_MAX_LENGTH}자 이하로 입력해 주세요`, tone: 'error' }
-    : !nicknameChanged
-      ? undefined
-      : nicknameCheck.status === 'idle'
-        ? { text: '닉네임을 바꾸면 중복확인이 필요해요', tone: 'error' }
-        : NICKNAME_CHECK_MESSAGES[nicknameCheck.status];
+    : nicknameRejected
+      ? NICKNAME_CHECK_MESSAGES.taken
+      : !needsNicknameCheck
+        ? undefined
+        : nicknameCheck.status === 'idle'
+          ? { text: '닉네임을 바꾸면 중복확인이 필요해요', tone: 'error' }
+          : NICKNAME_CHECK_MESSAGES[nicknameCheck.status];
   const canSave =
-    trimmedName !== '' &&
     isNicknameFormatValid &&
-    (!nicknameChanged || nicknameCheck.status === 'available');
+    !nicknameRejected &&
+    (!needsNicknameCheck || nicknameCheck.status === 'available') &&
+    !update.isPending;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSave) return;
-    onSave({ name: trimmedName, nickname: trimmedNickname, age: Number(age) });
+    const changes: UpdateMyInfoRequest = {};
+    if (nicknameChanged) changes.nickname = trimmedNickname;
+    if (Number(age) !== profile.age) changes.age = Number(age);
+    if (Object.keys(changes).length === 0) {
+      onSaved();
+      return;
+    }
+    update.mutate(changes, { onSuccess: onSaved });
   };
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
-      <label className={EDIT_CARD_CLASS}>
+      <div className={READONLY_CARD_CLASS}>
         <span className="text-brown-muted">이름</span>
-        <input
-          autoFocus
-          autoComplete="name"
-          maxLength={NAME_MAX_LENGTH}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className={EDIT_INPUT_CLASS}
-        />
-      </label>
+        <span className="truncate text-brown-muted">{profile.name}</span>
+      </div>
       <div>
         <label className={EDIT_CARD_CLASS}>
           <span className="text-brown-muted">닉네임</span>
           <input
+            autoFocus
             autoComplete="nickname"
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
@@ -163,7 +191,7 @@ function ProfileEditForm({ profile, onCancel, onSave }: ProfileEditFormProps) {
             aria-invalid={nicknameMessage?.tone === 'error' || undefined}
             className={EDIT_INPUT_CLASS}
           />
-          {nicknameChanged && (
+          {needsNicknameCheck && (
             <DuplicateCheckButton
               label="닉네임 중복확인"
               size="small"
@@ -202,12 +230,17 @@ function ProfileEditForm({ profile, onCancel, onSave }: ProfileEditFormProps) {
           className="pointer-events-none absolute top-1/2 right-5 -translate-y-1/2"
         />
       </label>
+      {update.isError && !isDuplicateNicknameError(update.error) && (
+        <p role="alert" className="text-sm text-red">
+          정보 수정에 실패했어요. 다시 시도해 주세요
+        </p>
+      )}
       <div className="mt-auto flex justify-end gap-5">
-        <Button variant="secondary" size="close" onClick={onCancel}>
+        <Button variant="secondary" size="close" disabled={update.isPending} onClick={onCancel}>
           취소
         </Button>
         <Button type="submit" size="close" disabled={!canSave}>
-          저장
+          {update.isPending ? '저장 중' : '저장'}
         </Button>
       </div>
     </form>

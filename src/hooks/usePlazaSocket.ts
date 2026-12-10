@@ -1,10 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type RefObject } from 'react';
 import { fetchPlazaSnapshot } from '@/api/plaza';
+import { MY_INFO_QUERY_KEY } from '@/hooks/useMyInfo';
 import useStomp from '@/hooks/useStomp';
-import { myCharacterStore } from '@/stores/myCharacterStore';
 import { plazaStore } from '@/stores/plazaStore';
+import type { MyInfoResponse } from '@/types/member';
 import { STOMP_DEST, type MovePayload, type PlazaEvent } from '@/types/socket';
 
 const SEND_INTERVAL_MS = 110;
@@ -16,16 +18,12 @@ const BUFFER_LIMIT = 1000;
 
 export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>) {
   const { client, isConnected } = useStomp();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!client || !isConnected) return;
     const store = plazaStore.getState();
     const abort = new AbortController();
-    const unsubscribeMyCharacter = plazaStore.subscribe((state) => {
-      if (state.myMemberId === null) return;
-      const me = state.participants[state.myMemberId];
-      if (me) myCharacterStore.getState().save(state.myMemberId, me.equippedItem);
-    });
     let seq = 0;
     let lastSent: { x: number; y: number } | null = null;
     let lastSentAt = 0;
@@ -106,6 +104,12 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
         return;
       }
       identify(event);
+      if (
+        event.type === 'equipment_update' &&
+        event.memberId === queryClient.getQueryData<MyInfoResponse>(MY_INFO_QUERY_KEY)?.memberId
+      ) {
+        void queryClient.invalidateQueries({ queryKey: MY_INFO_QUERY_KEY, exact: true });
+      }
       if (event.type === 'chat_message') {
         store.applyEvent(event);
         return;
@@ -147,7 +151,6 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
       window.clearInterval(timer);
       window.clearTimeout(syncTimer);
       abort.abort();
-      unsubscribeMyCharacter();
       store.reset();
       try {
         subscription.unsubscribe();
@@ -155,5 +158,5 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
         return;
       }
     };
-  }, [client, isConnected, positionRef]);
+  }, [client, isConnected, positionRef, queryClient]);
 }

@@ -2,11 +2,12 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { useStore } from 'zustand';
 import Header from './Header';
 import DesignViewport, { HeaderZoomContext } from './DesignViewport';
 import AuctionViewport from '@/components/auction/AuctionViewport';
-import { hydrateMemberStore, memberStore } from '@/stores/memberStore';
+import { useMyInfo } from '@/hooks/useMyInfo';
+import { useMyMoney } from '@/hooks/useMyMoney';
+import { hydrateMemberStore } from '@/stores/memberStore';
 import { useQuizStore } from '@/stores/quizStore';
 import { dailyQuiz } from '@/constants/quiz';
 
@@ -26,8 +27,8 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
 
 export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const nickname = useStore(memberStore, (state) => state.nickname);
-  const balance = useStore(memberStore, (state) => state.balance);
+  const nickname = useMyInfo().data?.nickname ?? '';
+  const myMoney = useMyMoney();
   const quizRewards = useQuizStore((state) => state.totalRewards);
   useEffect(() => {
     void hydrateMemberStore();
@@ -36,7 +37,12 @@ export default function MainShell({ children }: { children: ReactNode }) {
   const header = (
     <Header
       nickname={nickname}
-      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : balance}
+      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : myMoney.data?.money}
+      onRetryBalance={
+        pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
+          ? () => void myMoney.refetch()
+          : undefined
+      }
     />
   );
   if (pathname === '/auction' || pathname.startsWith('/auction/')) {

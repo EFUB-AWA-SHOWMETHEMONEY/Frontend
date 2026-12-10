@@ -12,16 +12,18 @@ import {
   PLAZA_IMAGE_DIR,
   PLAZA_OBJECTS,
 } from '@/constants/plaza';
+import { ATTENDANCE_REWARD } from '@/constants/attendance';
 import { DESIGN_WIDTH } from '@/constants/layout';
+import { useAttendanceReward } from '@/hooks/useAttendanceReward';
+import { useMyInfo } from '@/hooks/useMyInfo';
 import { usePlayerMovement } from '@/hooks/usePlayerMovement';
 import { usePlazaSocket } from '@/hooks/usePlazaSocket';
 import { authStore } from '@/stores/authStore';
-import { memberStore } from '@/stores/memberStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
 import { px } from '@/utils/plaza';
 
-const WELCOME_DURATION_MS = 3000;
+const TOAST_DURATION_MS = 3000;
 // 광장은 항상 1920x1080 공통 틀 안에 그려지므로 배율 고정
 const PLAZA_SCALE = DESIGN_WIDTH / PLAZA_WIDTH;
 
@@ -32,25 +34,39 @@ const BUILDING_LABELS = Object.fromEntries(
 export default function PlazaView() {
   const { playerRef, positionRef, pendingEntranceId, motionStore } = usePlayerMovement();
   usePlazaSocket(positionRef);
-  const myNickname = useStore(plazaStore, (state) =>
+  const plazaNickname = useStore(plazaStore, (state) =>
     state.myMemberId === null ? undefined : state.participants[state.myMemberId]?.nickname,
   );
-  const fallbackNickname = useStore(memberStore, (state) => state.nickname);
-  const nickname = myNickname ?? fallbackNickname;
-  const [showWelcome, setShowWelcome] = useState(() => !authStore.getState().plazaWelcomed);
+  const nickname = useMyInfo().data?.nickname ?? plazaNickname ?? '';
+  const [justLoggedIn] = useState(() => !authStore.getState().plazaWelcomed);
+  const [showWelcome, setShowWelcome] = useState(justLoggedIn);
+  const { today, rewarded } = useAttendanceReward();
+  const rewardNotifiedOn = useStore(authStore, (state) => state.rewardNotifiedOn);
+  const showReward = !showWelcome && rewarded && rewardNotifiedOn !== today;
 
   useEffect(() => {
     if (!showWelcome) return;
     authStore.getState().markPlazaWelcomed();
-    const timer = window.setTimeout(() => setShowWelcome(false), WELCOME_DURATION_MS);
+    const timer = window.setTimeout(() => setShowWelcome(false), TOAST_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [showWelcome]);
+
+  useEffect(() => {
+    if (!showReward) return;
+    const timer = window.setTimeout(
+      () => authStore.getState().markRewardNotified(today),
+      TOAST_DURATION_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [showReward, today]);
 
   const toastMessage = pendingEntranceId
     ? `${BUILDING_LABELS[pendingEntranceId]}은 준비 중이에요`
     : showWelcome
       ? `${nickname}님 안녕하세요. 오늘도 좋은 하루 되세요!`
-      : null;
+      : showReward
+        ? `출석 보상 ${ATTENDANCE_REWARD.toLocaleString('ko-KR')} 코인을 받았어요!`
+        : null;
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden bg-plaza-grass">

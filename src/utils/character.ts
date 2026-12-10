@@ -10,13 +10,12 @@ import {
   type Direction,
   type Species,
 } from '@/constants/character';
-import type { EquippedItem } from '@/types/socket';
 
 // TODO: 서버가 종족을 내려주면 그 값으로 교체
 export const getSpecies = (memberId: number | null): Species =>
   memberId === null ? DEFAULT_SPECIES : SPECIES[memberId % SPECIES.length];
 
-export const getItemKey = (item: EquippedItem | null | undefined): CharacterItemKey | null =>
+export const getItemKey = (item: { itemId: number } | null | undefined): CharacterItemKey | null =>
   (item && ITEM_KEY_BY_ID[item.itemId]) ?? null;
 
 // 프레임 좌상단 기준 아이템 위치. 그리지 않는 방향이면 null
