@@ -124,6 +124,14 @@ function runSafely(res: ServerResponse, run: () => void) {
   }
 }
 
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 function matchPath(pattern: string, pathname: string): Record<string, string> | null {
   const expected = pattern.split('/');
   const actual = pathname.split('/');
@@ -131,8 +139,9 @@ function matchPath(pattern: string, pathname: string): Record<string, string> | 
   const params: Record<string, string> = {};
   for (const [i, segment] of expected.entries()) {
     if (segment.startsWith(':')) {
-      if (actual[i] === '') return null;
-      params[segment.slice(1)] = decodeURIComponent(actual[i]);
+      const value = actual[i] === '' ? null : decodeSegment(actual[i]);
+      if (value === null) return null;
+      params[segment.slice(1)] = value;
     } else if (segment !== actual[i]) {
       return null;
     }
@@ -151,6 +160,7 @@ export function createRequestHandler(routes: Route[]) {
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
 
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+    // 먼저 맞는 라우트가 처리하므로 같은 메서드라면 정적 경로를 :param 경로보다 앞에 둘 것
     for (const route of routes) {
       if (route.method !== req.method) continue;
       const params = matchPath(route.path, pathname);
