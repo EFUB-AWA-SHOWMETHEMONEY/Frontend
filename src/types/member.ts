@@ -13,6 +13,11 @@ export interface MyEquippedItem {
   imageUrl: string | null;
 }
 
+export interface UpdateMyInfoRequest {
+  nickname?: string;
+  age?: number;
+}
+
 export interface MyMoneyResponse {
   memberId: number;
   money: number;
