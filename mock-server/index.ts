@@ -9,7 +9,7 @@ import type {
   SocialLoginRequest,
   SocialSignupRequest,
 } from '../src/types/auth';
-import type { MyInfoResponse, NicknameCheckResponse } from '../src/types/member';
+import type { MyInfoResponse, MyMoneyResponse, NicknameCheckResponse } from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -90,6 +90,7 @@ const accounts = new Map<string, { password: string; memberId: number; nickname:
 const socialMembers = new Map<string, { memberId: number; nickname: string }>();
 const REGISTER_TOKEN_PREFIX = 'register:';
 const profiles = new Map<number, { name: string; age: number }>();
+const INITIAL_MONEY = 1000;
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
@@ -538,6 +539,25 @@ const server = http.createServer((req, res) => {
           : [],
       } satisfies MyInfoResponse,
       message: '내 정보 조회 요청이 성공했습니다.',
+    });
+  }
+
+  if (req.method === 'GET' && req.url === '/api/members/me/money') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId === undefined) {
+      return sendJson(404, {
+        success: false,
+        errorCode: 'MEMBER_NOT_FOUND',
+        data: null,
+        message: '존재하지 않는 회원입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: { memberId, money: INITIAL_MONEY } satisfies MyMoneyResponse,
+      message: '소유 금액 조회 요청이 성공했습니다.',
     });
   }
 
