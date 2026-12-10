@@ -49,4 +49,7 @@ export const ITEM_KEY_BY_ID: Record<number, CharacterItemKey> = {
   3: 'glasses-round',
   4: 'glasses-sun',
   5: 'ribbon-bow',
+  6: 'hat-wizard',
+  7: 'angel-ring',
+  8: 'glasses-heart',
 };

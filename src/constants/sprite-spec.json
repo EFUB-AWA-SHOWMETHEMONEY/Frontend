@@ -362,6 +362,36 @@
         "x": 4,
         "y": 2
       }
+    },
+    "hat-wizard": {
+      "slot": "hat",
+      "name": "별빛 마법사 모자",
+      "w": 12,
+      "h": 9,
+      "pivot": {
+        "x": 6,
+        "y": 8
+      }
+    },
+    "angel-ring": {
+      "slot": "hat",
+      "name": "천사 링",
+      "w": 14,
+      "h": 6,
+      "pivot": {
+        "x": 7,
+        "y": 10
+      }
+    },
+    "glasses-heart": {
+      "slot": "glasses",
+      "name": "하트 선글라스",
+      "w": 15,
+      "h": 5,
+      "pivot": {
+        "x": 7,
+        "y": 2
+      }
     }
   }
 }
