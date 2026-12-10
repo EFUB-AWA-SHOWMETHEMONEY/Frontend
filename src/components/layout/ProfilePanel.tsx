@@ -16,6 +16,7 @@ import {
 } from '@/hooks/useNicknameCheck';
 import type { MemberProfile, MyInfoResponse } from '@/types/member';
 import HeaderPanel from './HeaderPanel';
+import WithdrawDialog from './WithdrawDialog';
 
 const CARD_CLASS =
   'flex items-center gap-4 overflow-hidden rounded-xl border-[3px] border-brown-muted bg-white px-5 py-3 text-xl whitespace-nowrap';
@@ -24,6 +25,7 @@ const EDIT_INPUT_CLASS = 'min-w-0 flex-1 bg-transparent text-[#1c1b1f] outline-n
 
 export default function ProfilePanel({ onClose }: { onClose: () => void }) {
   const logout = useLogout();
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
   const { species, item } = useMyCharacter();
   const queryClient = useQueryClient();
   const myInfo = useMyInfo();
@@ -95,14 +97,25 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
             </p>
           )}
           <div className="mt-auto flex flex-col items-end gap-2 text-xl">
-            <button
-              type="button"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-              className="cursor-pointer text-brown-muted hover:underline disabled:cursor-default disabled:no-underline"
-            >
-              {logout.isPending ? '로그아웃 중' : '로그아웃'}
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
+                className="cursor-pointer text-brown-muted hover:underline disabled:cursor-default disabled:no-underline"
+              >
+                {logout.isPending ? '로그아웃 중' : '로그아웃'}
+              </button>
+              <span aria-hidden className="h-5 w-0.5 bg-brown-light" />
+              <button
+                type="button"
+                disabled={logout.isPending}
+                onClick={() => setConfirmingWithdraw(true)}
+                className="cursor-pointer text-red hover:underline disabled:cursor-default disabled:no-underline"
+              >
+                탈퇴
+              </button>
+            </div>
             {logout.isError && (
               <p role="alert" className="text-sm text-red">
                 로그아웃에 실패했어요. 다시 시도해 주세요
@@ -111,6 +124,7 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+      {confirmingWithdraw && <WithdrawDialog onClose={() => setConfirmingWithdraw(false)} />}
     </HeaderPanel>
   );
 }
