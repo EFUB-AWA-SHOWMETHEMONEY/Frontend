@@ -157,7 +157,8 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
       window.clearInterval(resyncTimer);
       window.clearTimeout(syncTimer);
       abort.abort();
-      store.reset();
+      // 재연결 시에도 실행되므로 채팅 기록은 남겨둠
+      store.resetParticipants();
       try {
         subscription.unsubscribe();
       } catch {
@@ -165,4 +166,6 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
       }
     };
   }, [client, isConnected, positionRef, queryClient]);
+
+  useEffect(() => () => plazaStore.getState().reset(), []);
 }
