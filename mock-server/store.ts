@@ -1,3 +1,4 @@
+import type { InventoryItem } from '../src/types/inventory';
 import type { MoaNotification } from '../src/types/notification';
 import type { PlazaParticipant } from '../src/types/socket';
 
@@ -20,6 +21,8 @@ export const moneys = new Map<number, number>();
 export const attendedOn = new Map<number, string>();
 export const notifications = new Map<number, (MoaNotification & { expired: boolean })[]>();
 export const alarmEnabled = new Map<number, boolean>();
+// 착용 여부는 광장 참가자 정보에서 계산
+export const inventories = new Map<number, Omit<InventoryItem, 'isEquipped'>[]>();
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 export const refreshTokens = new Map<number, { token: string; nickname: string }>();
 
@@ -41,6 +44,7 @@ export function deleteMember(token: string, memberId: number) {
   attendedOn.delete(memberId);
   notifications.delete(memberId);
   alarmEnabled.delete(memberId);
+  inventories.delete(memberId);
   refreshTokens.delete(memberId);
   for (const [loginId, account] of accounts) {
     if (account.memberId === memberId) accounts.delete(loginId);
