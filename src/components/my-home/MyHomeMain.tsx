@@ -96,7 +96,7 @@ export default function MyHomeMain() {
   const search = useInventorySearch(keyword);
   const items = keyword ? (search.data?.inventoryList ?? []) : ownedItems;
   const listStatus = getListStatus(inventory, search, keyword);
-  const saveEquipment = useSaveEquipment();
+  const { save, retrySync, syncFailed } = useSaveEquipment();
 
   // 한 번에 하나만 착용: 고른 아이템 외에 장착된 건 모두 해제
   const handleSave = () => {
@@ -107,11 +107,17 @@ export default function MyHomeMain() {
     const unequipIds = ownedItems
       .filter((item) => item.isEquipped && item.inventoryId !== wornId)
       .map((item) => item.inventoryId);
-    saveEquipment.mutate(
+    const savedDraftId = draftId;
+    save.mutate(
       { unequipIds, equipId: wornId !== equippedId ? wornId : null },
       {
-        onSuccess: () => {
-          setDraftId(undefined);
+        onSuccess: ({ synced }) => {
+          if (!synced) {
+            setToast({ id: Date.now(), message: '저장했지만 착용 상태를 불러오지 못했어요' });
+            return;
+          }
+          // 저장하는 동안 다른 아이템을 골랐다면 그 선택은 유지
+          setDraftId((current) => (current === savedDraftId ? undefined : current));
           setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
         },
         onError: (error) => {
@@ -121,6 +127,13 @@ export default function MyHomeMain() {
         },
       },
     );
+  };
+  const handleRetrySync = () => {
+    retrySync.mutate(undefined, {
+      onSuccess: (synced) => {
+        if (!synced) setToast({ id: Date.now(), message: '착용 상태를 불러오지 못했어요' });
+      },
+    });
   };
   const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
 
@@ -165,14 +178,25 @@ export default function MyHomeMain() {
                 </span>
               }
             />
-            <Button
-              variant="bank"
-              size="tab"
-              disabled={!inventory.data || wornId === equippedId || saveEquipment.isPending}
-              onClick={handleSave}
-            >
-              저장
-            </Button>
+            {syncFailed ? (
+              <Button
+                variant="bank"
+                size="tab"
+                disabled={retrySync.isPending}
+                onClick={handleRetrySync}
+              >
+                다시 불러오기
+              </Button>
+            ) : (
+              <Button
+                variant="bank"
+                size="tab"
+                disabled={!inventory.data || wornId === equippedId || save.isPending}
+                onClick={handleSave}
+              >
+                저장
+              </Button>
+            )}
           </div>
           {listStatus?.error ? (
             <p
