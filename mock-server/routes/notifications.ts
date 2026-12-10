@@ -5,12 +5,11 @@ import type {
 } from '../../src/types/notification';
 import type { Route } from '../http';
 import { alarmEnabled, notifications } from '../store';
+import { toKstDateTime } from '../utils';
 
 const NOTIFICATION_EXPIRE_DAYS = 30;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const toKstDateTime = (time: number) =>
-  new Date(time + 9 * 60 * MINUTE_MS).toISOString().slice(0, 19);
 
 let nextNotificationId = 1;
 
@@ -65,7 +64,7 @@ export const notificationRoutes: Route[] = [
       if (!me) return;
       const read = ctx.searchParams.get('read');
       if (read !== null && read !== 'true' && read !== 'false') {
-        return ctx.fail(400, 'BAD_REQUEST', '잘못된 요청입니다.');
+        return ctx.badRequest();
       }
       const active = getNotifications(me.memberId);
       ctx.ok(
@@ -93,7 +92,7 @@ export const notificationRoutes: Route[] = [
       if (!me) return;
       ctx.readJson<{ enabled: boolean }>(({ enabled }) => {
         if (typeof enabled !== 'boolean') {
-          return ctx.fail(400, 'BAD_REQUEST', 'enabled 값이 필요합니다.');
+          return ctx.badRequest('enabled 값이 필요합니다.');
         }
         alarmEnabled.set(me.memberId, enabled);
         ctx.ok(

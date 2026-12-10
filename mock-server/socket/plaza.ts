@@ -118,6 +118,12 @@ export function leavePlaza(client: Client) {
   broadcastPlaza({ type: 'user_left', memberId: client.memberId, ts: Date.now() });
 }
 
+// 탈퇴 시: 연결은 남아 있어도 광장에서는 즉시 퇴장
+export function removeFromPlaza(memberId: number) {
+  const session = plazaSessions.get(memberId);
+  if (session) leavePlaza(session);
+}
+
 // 구독 목록이 바뀔 때마다 호출: 광장 구독이 하나라도 있으면 입장, 하나도 없으면 퇴장
 export function syncPlazaPresence(client: Client) {
   const hasPlazaSub = [...client.subscriptions.values()].includes(STOMP_DEST.PLAZA_TOPIC);

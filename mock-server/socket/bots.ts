@@ -41,9 +41,8 @@ export function startBots() {
     };
   });
 
-  for (const bot of bots) {
-    const { targetX, targetY, ...participant } = bot;
-    participants.set(bot.memberId, participant);
+  for (const { memberId, nickname, equippedItem, x, y } of bots) {
+    participants.set(memberId, { memberId, nickname, equippedItem, x, y });
   }
 
   setInterval(() => {
@@ -70,7 +69,7 @@ export function startBots() {
           seq: nextSeq(bot.memberId),
           ts: Date.now(),
         },
-        false,
+        { silent: true },
       );
     }
   }, MOVE_INTERVAL_MS);

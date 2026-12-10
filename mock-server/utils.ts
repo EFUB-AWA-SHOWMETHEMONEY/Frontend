@@ -1,3 +1,10 @@
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+// 'YYYY-MM-DDTHH:mm:ss' (KST)
+export function toKstDateTime(time: number) {
+  return new Date(time + KST_OFFSET_MS).toISOString().slice(0, 19);
+}
+
 export function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }

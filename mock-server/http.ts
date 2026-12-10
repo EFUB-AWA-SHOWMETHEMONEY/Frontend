@@ -10,6 +10,7 @@ export interface Ctx {
   sendJson: (status: number, body: ApiResponse<unknown>) => void;
   ok: (data: unknown, message: string, status?: number) => void;
   fail: (status: number, errorCode: string, message: string) => void;
+  badRequest: (message?: string) => void;
   // 목업: Bearer ~ 만 있으면 통과. 통과하면 토큰(=닉네임), 실패하면 401 응답 후 null
   authenticate: () => string | null;
   authMember: () => { token: string; memberId: number } | null;
@@ -38,6 +39,8 @@ function createCtx(req: IncomingMessage, res: ServerResponse, searchParams: URLS
     sendJson(status, { success: true, data, message });
   const fail: Ctx['fail'] = (status, errorCode, message) =>
     sendJson(status, { success: false, errorCode, data: null, message });
+  const badRequest: Ctx['badRequest'] = (message = '잘못된 요청입니다.') =>
+    fail(400, 'BAD_REQUEST', message);
 
   const authenticate = () => {
     const auth = req.headers.authorization;
@@ -75,12 +78,42 @@ function createCtx(req: IncomingMessage, res: ServerResponse, searchParams: URLS
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       const body = parseJsonObject(raw);
-      if (!body) return fail(400, 'BAD_REQUEST', '잘못된 요청입니다.');
-      handle(body);
+      if (!body) return badRequest();
+      runSafely(res, () => handle(body));
     });
   };
 
-  return { req, res, searchParams, sendJson, ok, fail, authenticate, authMember, readJson };
+  return {
+    req,
+    res,
+    searchParams,
+    sendJson,
+    ok,
+    fail,
+    badRequest,
+    authenticate,
+    authMember,
+    readJson,
+  };
+}
+
+// 핸들러에서 예외가 나도 서버가 죽지 않도록 500으로 응답
+function runSafely(res: ServerResponse, run: () => void) {
+  try {
+    run();
+  } catch (error) {
+    console.error('[HTTP 처리 오류]', error);
+    if (res.headersSent) return res.end();
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        success: false,
+        errorCode: 'INTERNAL_SERVER_ERROR',
+        data: null,
+        message: '요청 처리 중 오류가 발생했습니다.',
+      } satisfies ApiResponse<unknown>),
+    );
+  }
 }
 
 export function createRequestHandler(routes: Route[]) {
@@ -96,6 +129,6 @@ export function createRequestHandler(routes: Route[]) {
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
     const route = routes.find((r) => r.method === req.method && r.path === pathname);
     if (!route) return res.writeHead(404).end();
-    route.handle(createCtx(req, res, searchParams));
+    runSafely(res, () => route.handle(createCtx(req, res, searchParams)));
   };
 }

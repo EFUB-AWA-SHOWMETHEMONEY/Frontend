@@ -36,9 +36,9 @@ export function sendTo(client: Client, destination: string, payload: unknown) {
 }
 
 // /topic/plaza 브로드캐스트
-export function broadcastPlaza(payload: PlazaEvent, log = true) {
+export function broadcastPlaza(payload: PlazaEvent, { silent = false } = {}) {
   for (const client of clients) sendTo(client, STOMP_DEST.PLAZA_TOPIC, payload);
-  if (log) console.log('[BROADCAST]', payload.type, JSON.stringify(payload));
+  if (!silent) console.log('[BROADCAST]', payload.type, JSON.stringify(payload));
 }
 
 export function makeError(errorCode: SocketError['errorCode'], message: string): SocketError {

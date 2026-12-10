@@ -6,6 +6,7 @@ import type {
 } from '../../src/types/member';
 import { clearRefreshCookie, type Route } from '../http';
 import { broadcastPlaza } from '../socket/clients';
+import { removeFromPlaza } from '../socket/plaza';
 import {
   currentNickname,
   deleteMember,
@@ -55,7 +56,7 @@ export const memberRoutes: Route[] = [
       const { token, memberId } = me;
       ctx.readJson<UpdateMyInfoRequest>(({ nickname, age }) => {
         if ((nickname ?? null) === null && (age ?? null) === null) {
-          return ctx.fail(400, 'BAD_REQUEST', '잘못된 요청입니다.');
+          return ctx.badRequest();
         }
         const errors = [
           nickname != null &&
@@ -63,7 +64,7 @@ export const memberRoutes: Route[] = [
             'nickname: 닉네임은 1~10자여야 합니다.',
           age != null && (!isInt(age) || age < 1) && 'age: 나이는 1 이상이어야 합니다.',
         ].filter(Boolean);
-        if (errors.length > 0) return ctx.fail(400, 'BAD_REQUEST', errors.join(', '));
+        if (errors.length > 0) return ctx.badRequest(errors.join(', '));
         if (typeof nickname === 'string' && isNicknameTaken(nickname, memberId)) {
           return ctx.fail(409, 'DUPLICATE_NICKNAME', '이미 사용 중인 닉네임입니다.');
         }
@@ -96,6 +97,7 @@ export const memberRoutes: Route[] = [
           '진행 중인 경매 또는 거래가 있어 탈퇴할 수 없습니다.',
         );
       }
+      removeFromPlaza(me.memberId);
       deleteMember(me.token, me.memberId);
       clearRefreshCookie(ctx.res);
       ctx.ok(null, '회원 탈퇴 요청이 성공했습니다.');
@@ -122,7 +124,7 @@ export const memberRoutes: Route[] = [
     handle: (ctx) => {
       const nickname = ctx.searchParams.get('nickname') ?? '';
       if (nickname.trim() === '' || nickname.length > 10) {
-        return ctx.fail(400, 'BAD_REQUEST', '잘못된 요청입니다.');
+        return ctx.badRequest();
       }
       ctx.ok(
         { isDuplicated: isNicknameTaken(nickname) } satisfies NicknameCheckResponse,

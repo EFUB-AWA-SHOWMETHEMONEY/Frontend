@@ -100,9 +100,7 @@ export const authRoutes: Route[] = [
     handle: (ctx) =>
       ctx.readJson<LoginRequest>(({ loginId, password }) => {
         if (!isText(loginId) || !isText(password)) {
-          return ctx.fail(
-            400,
-            'BAD_REQUEST',
+          return ctx.badRequest(
             !isText(loginId) ? 'loginId: 아이디는 필수입니다.' : 'password: 비밀번호는 필수입니다.',
           );
         }
@@ -119,9 +117,7 @@ export const authRoutes: Route[] = [
     handle: (ctx) =>
       ctx.readJson<SocialLoginRequest>(({ provider, authorizationCode }) => {
         if (!isText(provider) || !isText(authorizationCode)) {
-          return ctx.fail(
-            400,
-            'BAD_REQUEST',
+          return ctx.badRequest(
             !isText(provider)
               ? 'provider: 소셜 로그인 구분은 필수입니다.'
               : 'authorizationCode: 인가코드는 필수입니다.',
@@ -156,9 +152,7 @@ export const authRoutes: Route[] = [
     handle: (ctx) =>
       ctx.readJson<SocialSignupRequest>(({ registerToken, nickname, name, age }) => {
         if (!isText(registerToken) || !isText(nickname)) {
-          return ctx.fail(
-            400,
-            'BAD_REQUEST',
+          return ctx.badRequest(
             !isText(registerToken)
               ? 'registerToken: 가입 토큰은 필수입니다.'
               : 'nickname: 닉네임은 필수입니다.',
@@ -185,9 +179,7 @@ export const authRoutes: Route[] = [
     handle: (ctx) =>
       ctx.readJson<SignupRequest>(({ loginId, password = '', nickname, name, age }) => {
         if (!isText(loginId) || !isText(nickname) || typeof password !== 'string') {
-          return ctx.fail(
-            400,
-            'BAD_REQUEST',
+          return ctx.badRequest(
             !isText(loginId)
               ? 'loginId: 아이디는 필수입니다.'
               : !isText(nickname)
