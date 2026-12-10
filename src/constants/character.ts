@@ -41,6 +41,7 @@ export const FLIPPED_DIRECTIONS: ReadonlySet<Direction> = new Set(['left', 'up']
 
 export const CHARACTER_SHEET_DIR = '/assets/character';
 export const CHARACTER_ITEM_DIR = '/assets/items/1x';
+export const PIXELATED_ITEM_DIR = '/assets/items/pixelated';
 
 // TODO: 백엔드 itemId가 확정되면 교체
 export const ITEM_KEY_BY_ID: Record<number, CharacterItemKey> = {

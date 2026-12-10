@@ -20,7 +20,7 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
   },
   '/my-home': {
     className:
-      "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/profile/profile-bg.png')] bg-cover bg-top [image-rendering:pixelated]",
+      "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/my-home-bg.webp')] bg-cover bg-top [image-rendering:pixelated]",
   },
   '/trade': {},
 };

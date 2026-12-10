@@ -5,7 +5,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import { PlayerCharacter, RemoteCharacters } from '@/components/plaza/PlazaCharacter';
 import PlazaChat from '@/components/plaza/PlazaChat';
-import PlazaToast from '@/components/plaza/PlazaToast';
+import Toast from '@/components/common/Toast';
 import {
   BUILDING_SIGNS,
   PLAZA_BACKGROUND,
@@ -140,7 +140,7 @@ export default function PlazaView() {
         <RemoteCharacters />
       </div>
 
-      {toastMessage && <PlazaToast message={toastMessage} />}
+      {toastMessage && <Toast message={toastMessage} />}
       <PlazaChat />
     </div>
   );
