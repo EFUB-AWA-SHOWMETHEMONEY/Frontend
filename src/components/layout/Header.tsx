@@ -8,7 +8,9 @@ import CharacterAvatar from '@/components/common/CharacterAvatar';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useStore } from 'zustand';
 import { headerPanelStore } from '@/stores/headerPanelStore';
+import { notificationStore } from '@/stores/notificationStore';
 
 type HeaderPanelKey = 'profile' | 'notification';
 
@@ -20,7 +22,8 @@ export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
   const { species, item } = useMyCharacter();
   const notifications = useNotifications();
-  const unreadCount = notifications.data?.unreadCount ?? 0;
+  const notificationEnabled = useStore(notificationStore, (state) => state.enabled);
+  const unreadCount = notificationEnabled ? (notifications.data?.unreadCount ?? 0) : 0;
   const pathname = usePathname();
   const lastPathname = useRef(pathname);
   const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);

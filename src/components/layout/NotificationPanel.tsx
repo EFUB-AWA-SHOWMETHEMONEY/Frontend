@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import Badge from '@/components/common/Badge';
 import { NOTIFICATION_BADGES, NOTIFICATION_LABELS } from '@/constants/notification';
+import { useNotificationSetting } from '@/hooks/useNotificationSetting';
 import { useLocalNotificationActions, useNotifications } from '@/hooks/useNotifications';
 import { notificationStore } from '@/stores/notificationStore';
 import type { MoaNotification } from '@/types/notification';
@@ -16,6 +17,7 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
   const { data, isPending, isError, refetch } = useNotifications();
   const notifications = data?.notifications ?? [];
   const enabled = useStore(notificationStore, (state) => state.enabled);
+  const setting = useNotificationSetting();
   const [now, setNow] = useState(() => Date.now());
   const toggleLabelId = useId();
 
@@ -50,6 +52,11 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
         )}
       </ul>
       <div className="flex items-center gap-3 self-end">
+        {setting.isError && (
+          <p role="alert" className="text-sm text-red">
+            설정을 바꾸지 못했어요. 다시 시도해 주세요
+          </p>
+        )}
         <span id={toggleLabelId} className="text-xl text-brown-muted">
           알림 표시
         </span>
@@ -58,8 +65,9 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
           role="switch"
           aria-checked={enabled}
           aria-labelledby={toggleLabelId}
-          onClick={() => notificationStore.getState().setEnabled(!enabled)}
-          className="shrink-0 cursor-pointer"
+          disabled={setting.isPending}
+          onClick={() => setting.mutate(!enabled)}
+          className="shrink-0 cursor-pointer disabled:cursor-wait"
         >
           <Image
             src={enabled ? '/assets/ui/toggle-on.svg' : '/assets/ui/toggle-off.svg'}

@@ -8,6 +8,11 @@ export interface MoaNotification {
   createdAt: string;
 }
 
+export interface NotificationSettingResponse {
+  memberId: number;
+  enabled: boolean;
+}
+
 export interface NotificationListResponse {
   unreadCount: number;
   notifications: MoaNotification[];
