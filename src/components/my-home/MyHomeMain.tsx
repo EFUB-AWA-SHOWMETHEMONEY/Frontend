@@ -13,13 +13,15 @@ import {
   type CharacterItemKey,
   type Species,
 } from '@/constants/character';
-import { useInventory } from '@/hooks/useInventory';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useInventory, useInventorySearch } from '@/hooks/useInventory';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { getCharacterTop, getItemKey } from '@/utils/character';
 
 const COLUMNS = 5;
 const MIN_SLOTS = COLUMNS * 2;
 const TOAST_DURATION_MS = 3000;
+const SEARCH_DEBOUNCE_MS = 300;
 const PREVIEW_SCALE = 16;
 const PREVIEW_DIRECTION = 'left';
 const PREVIEW_TOP = 7;
@@ -47,9 +49,14 @@ export default function MyHomeMain() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const keyword = query.trim();
+  const trimmedQuery = query.trim();
+  const debouncedQuery = useDebouncedValue(trimmedQuery, SEARCH_DEBOUNCE_MS);
+  // 검색어를 지우면 기다리지 않고 바로 전체 목록으로
+  const keyword = trimmedQuery && debouncedQuery;
+  const search = useInventorySearch(keyword);
   const ownedItems = inventory.data?.inventoryList ?? [];
-  const items = ownedItems.filter((item) => item.name.includes(keyword));
+  const items = keyword ? (search.data?.inventoryList ?? []) : ownedItems;
+  const listError = inventory.isError || (!!keyword && search.isError);
   const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
   const emptyMessage = inventory.isPending
     ? '아이템을 불러오는 중이에요'
@@ -57,9 +64,15 @@ export default function MyHomeMain() {
       ? '아이템을 불러오지 못했어요'
       : ownedItems.length === 0
         ? '아직 보유한 아이템이 없어요'
-        : items.length === 0
-          ? `'${keyword}'에 해당하는 아이템이 없어요`
-          : null;
+        : !keyword
+          ? null
+          : search.isPending
+            ? '아이템을 찾는 중이에요'
+            : search.isError
+              ? '아이템을 검색하지 못했어요'
+              : items.length === 0
+                ? `'${keyword}'에 해당하는 아이템이 없어요`
+                : null;
 
   return (
     <>
@@ -116,7 +129,7 @@ export default function MyHomeMain() {
           </div>
           {emptyMessage ? (
             <p
-              role={inventory.isError ? 'alert' : 'status'}
+              role={listError ? 'alert' : 'status'}
               className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
             >
               {emptyMessage}
