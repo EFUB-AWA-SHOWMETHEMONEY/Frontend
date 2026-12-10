@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
 import Button, { buttonStyles } from '@/components/common/Button';
@@ -18,6 +19,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useInventory, useInventorySearch } from '@/hooks/useInventory';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { useSaveEquipment } from '@/hooks/useSaveEquipment';
+import type { InventoryResponse } from '@/types/inventory';
 import { getCharacterTop, getItemKey } from '@/utils/character';
 
 const COLUMNS = 5;
@@ -36,13 +38,49 @@ const previewTop = (species: Species) => {
   return PREVIEW_TOP + Math.max(0, -Math.min(...tops)) * PREVIEW_SCALE;
 };
 
+type ListStatus = { message: string; error: boolean } | null;
+
+function getListStatus(
+  inventory: UseQueryResult<InventoryResponse>,
+  search: UseQueryResult<InventoryResponse>,
+  keyword: string,
+): ListStatus {
+  // 다시 불러오기가 실패해도 이미 받은 목록이 있으면 그대로 보여줌
+  if (!inventory.data) {
+    return inventory.isError
+      ? { message: '아이템을 불러오지 못했어요', error: true }
+      : { message: '아이템을 불러오는 중이에요', error: false };
+  }
+  if (inventory.data.inventoryList.length === 0) {
+    return { message: '아직 보유한 아이템이 없어요', error: false };
+  }
+  if (!keyword) return null;
+  if (!search.data) {
+    return search.isError
+      ? { message: '아이템을 검색하지 못했어요', error: true }
+      : { message: '아이템을 찾는 중이에요', error: false };
+  }
+  if (search.data.inventoryList.length === 0) {
+    return search.isPlaceholderData
+      ? { message: '아이템을 찾는 중이에요', error: false }
+      : { message: `'${keyword}'에 해당하는 아이템이 없어요`, error: false };
+  }
+  return null;
+}
+
 export default function MyHomeMain() {
-  const { species, item: equippedItem } = useMyCharacter();
+  const { species, item: myInfoItem } = useMyCharacter();
   const inventory = useInventory();
+  const ownedItems = inventory.data?.inventoryList ?? [];
+  const equippedId = ownedItems.find((item) => item.isEquipped)?.inventoryId ?? null;
   const [query, setQuery] = useState('');
   // undefined면 아직 바꾸지 않은 상태라 현재 착용 아이템을 보여줌
-  const [draftItem, setDraftItem] = useState<CharacterItemKey | null>();
-  const wornItem = draftItem === undefined ? equippedItem : draftItem;
+  const [draftId, setDraftId] = useState<number | null>();
+  const wornId = draftId === undefined ? equippedId : draftId;
+  // 인벤토리를 받기 전에는 회원 정보의 착용 아이템으로 미리보기
+  const wornItem = inventory.data
+    ? getItemKey(ownedItems.find((item) => item.inventoryId === wornId))
+    : myInfoItem;
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
   useEffect(() => {
@@ -52,29 +90,28 @@ export default function MyHomeMain() {
   }, [toast]);
 
   const trimmedQuery = query.trim();
-  const debouncedQuery = useDebouncedValue(trimmedQuery, SEARCH_DEBOUNCE_MS);
-  // 검색어를 지우면 기다리지 않고 바로 전체 목록으로
+  // 검색어를 지우면 기다리지 않고 바로 전체 목록으로. 지운 뒤 이전 검색어가 남아 있지 않도록 디바운스도 바로 비움
+  const debouncedQuery = useDebouncedValue(trimmedQuery, trimmedQuery ? SEARCH_DEBOUNCE_MS : 0);
   const keyword = trimmedQuery && debouncedQuery;
   const search = useInventorySearch(keyword);
-  const ownedItems = inventory.data?.inventoryList ?? [];
   const items = keyword ? (search.data?.inventoryList ?? []) : ownedItems;
-  const listError = inventory.isError || (!!keyword && search.isError);
+  const listStatus = getListStatus(inventory, search, keyword);
   const saveEquipment = useSaveEquipment();
 
   // 한 번에 하나만 착용: 고른 아이템 외에 장착된 건 모두 해제
   const handleSave = () => {
-    const equipped = ownedItems.filter((item) => item.isEquipped);
-    const unequipIds = equipped
-      .filter((item) => !wornItem || getItemKey(item) !== wornItem)
+    if (wornId !== null && !ownedItems.some((item) => item.inventoryId === wornId)) {
+      setToast({ id: Date.now(), message: '보유하지 않은 아이템이에요' });
+      return;
+    }
+    const unequipIds = ownedItems
+      .filter((item) => item.isEquipped && item.inventoryId !== wornId)
       .map((item) => item.inventoryId);
-    const target = wornItem
-      ? ownedItems.find((item) => !item.isEquipped && getItemKey(item) === wornItem)
-      : undefined;
     saveEquipment.mutate(
-      { unequipIds, equipId: target?.inventoryId ?? null },
+      { unequipIds, equipId: wornId !== equippedId ? wornId : null },
       {
         onSuccess: () => {
-          setDraftItem(undefined);
+          setDraftId(undefined);
           setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
         },
         onError: (error) => {
@@ -86,21 +123,6 @@ export default function MyHomeMain() {
     );
   };
   const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
-  const emptyMessage = inventory.isPending
-    ? '아이템을 불러오는 중이에요'
-    : inventory.isError
-      ? '아이템을 불러오지 못했어요'
-      : ownedItems.length === 0
-        ? '아직 보유한 아이템이 없어요'
-        : !keyword
-          ? null
-          : search.isPending
-            ? '아이템을 찾는 중이에요'
-            : search.isError
-              ? '아이템을 검색하지 못했어요'
-              : items.length === 0
-                ? `'${keyword}'에 해당하는 아이템이 없어요`
-                : null;
 
   return (
     <>
@@ -146,18 +168,27 @@ export default function MyHomeMain() {
             <Button
               variant="bank"
               size="tab"
-              disabled={wornItem === equippedItem || inventory.isPending || saveEquipment.isPending}
+              disabled={!inventory.data || wornId === equippedId || saveEquipment.isPending}
               onClick={handleSave}
             >
               저장
             </Button>
           </div>
-          {emptyMessage ? (
+          {listStatus?.error ? (
             <p
-              role={listError ? 'alert' : 'status'}
+              key="error"
+              role="alert"
               className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
             >
-              {emptyMessage}
+              {listStatus.message}
+            </p>
+          ) : listStatus ? (
+            <p
+              key="status"
+              role="status"
+              className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
+            >
+              {listStatus.message}
             </p>
           ) : (
             // border-r은 스크롤바와 마지막 열 사이 간격용
@@ -177,19 +208,30 @@ export default function MyHomeMain() {
                     />
                   );
                 }
-                // 스프라이트가 없는 아이템은 캐릭터에 입혀볼 수 없어 선택 불가
+                // 스프라이트가 없는 아이템은 캐릭터에 입혀볼 수 없어 선택 불가.
+                // disabled 대신 aria-disabled로 두어 포커스와 이유 안내가 가능하게 함
                 const itemKey = getItemKey(item);
                 const imageSrc = itemKey ? `${PIXELATED_ITEM_DIR}/${itemKey}.svg` : item.imageUrl;
-                const selected = itemKey !== null && itemKey === wornItem;
+                const selected = item.inventoryId === wornId;
                 return (
                   <li key={item.inventoryId}>
                     <button
                       type="button"
-                      aria-pressed={selected}
-                      aria-label={item.name}
-                      disabled={!itemKey}
-                      onClick={() => setDraftItem(selected ? null : itemKey)}
-                      className={`flex size-full items-center justify-center rounded-[10px] border-3 bg-cream p-2.5 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brown-dark enabled:cursor-pointer ${selected ? 'border-brown-dark' : 'border-brown-light'}`}
+                      aria-pressed={itemKey ? selected : undefined}
+                      aria-disabled={!itemKey}
+                      aria-label={itemKey ? item.name : `${item.name} (입혀볼 수 없는 아이템)`}
+                      title={itemKey ? undefined : '캐릭터에 입혀볼 수 없는 아이템이에요'}
+                      onClick={() => {
+                        if (!itemKey) {
+                          setToast({
+                            id: Date.now(),
+                            message: '캐릭터에 입혀볼 수 없는 아이템이에요',
+                          });
+                          return;
+                        }
+                        setDraftId(selected ? null : item.inventoryId);
+                      }}
+                      className={`flex size-full items-center justify-center rounded-[10px] border-3 bg-cream p-2.5 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brown-dark ${itemKey ? 'cursor-pointer' : 'cursor-not-allowed'} ${selected ? 'border-brown-dark' : 'border-brown-light'}`}
                     >
                       {imageSrc ? (
                         <Image
