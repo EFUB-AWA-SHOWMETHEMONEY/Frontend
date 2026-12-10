@@ -18,7 +18,10 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
     className:
       "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/bank-bg.svg')] bg-cover bg-center bg-no-repeat has-[dialog[open]]:bg-[url('/assets/backgrounds/bank-bg.svg')]",
   },
-  '/my-home': {},
+  '/my-home': {
+    className:
+      "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/my-home-bg.webp')] bg-cover bg-top [image-rendering:pixelated]",
+  },
   '/trade': {},
 };
 

@@ -1,4 +1,4 @@
-export default function PlazaToast({ message }: { message: string }) {
+export default function Toast({ message }: { message: string }) {
   return (
     <p
       role="status"

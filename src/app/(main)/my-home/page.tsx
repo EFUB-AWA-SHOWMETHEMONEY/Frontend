@@ -1,3 +1,5 @@
+import MyHomeMain from '@/components/my-home/MyHomeMain';
+
 export default function MyHomePage() {
-  return <div>마이홈</div>;
+  return <MyHomeMain />;
 }
