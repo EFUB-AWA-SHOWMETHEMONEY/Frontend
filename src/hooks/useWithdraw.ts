@@ -2,16 +2,21 @@ import { useMutation } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import { withdraw } from '@/api/member';
 import { useClearSession } from '@/hooks/useClearSession';
+import { resetMemberStore } from '@/stores/memberStore';
 
 export function useWithdraw() {
   const clearSession = useClearSession();
+  const finishWithdraw = () => {
+    void resetMemberStore();
+    clearSession();
+  };
 
   return useMutation({
     mutationFn: withdraw,
-    onSuccess: clearSession,
+    onSuccess: finishWithdraw,
     onError: (error) => {
-      // 이미 삭제된 회원이면 탈퇴된 것과 같으므로 세션만 정리
-      if (error instanceof ApiError && error.errorCode === 'MEMBER_NOT_FOUND') clearSession();
+      // 이미 삭제된 회원이면 탈퇴된 것과 같으므로 탈퇴 완료로 처리
+      if (error instanceof ApiError && error.errorCode === 'MEMBER_NOT_FOUND') finishWithdraw();
     },
   });
 }

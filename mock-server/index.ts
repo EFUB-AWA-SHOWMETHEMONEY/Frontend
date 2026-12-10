@@ -285,7 +285,7 @@ function handleChat(client: Client, body: string) {
   broadcastPlaza({
     type: 'chat_message',
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     text: trimmed.replace(/바보/g, (word) => '*'.repeat(word.length)), // 금지어 마스킹 흉내
     ts: now,
   });
@@ -305,7 +305,7 @@ function joinPlaza(client: Client) {
 
   const me: PlazaParticipant = {
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     equippedItem: null,
     x: PLAZA_WIDTH / 2,
     y: PLAZA_HEIGHT / 2,
@@ -505,7 +505,9 @@ function isNicknameTaken(nickname: string, exceptMemberId?: number) {
     target === EXPIRED_ACCESS_TOKEN ||
     [...memberIds].some(
       ([token, memberId]) =>
-        memberId !== exceptMemberId && currentNickname(token, memberId).toLowerCase() === target,
+        memberId !== exceptMemberId &&
+        (token.toLowerCase() === target ||
+          currentNickname(token, memberId).toLowerCase() === target),
     ) ||
     bots.some((bot) => bot.nickname.toLowerCase() === target)
   );
@@ -827,7 +829,14 @@ const server = http.createServer((req, res) => {
           message: '이미 사용 중인 닉네임입니다.',
         });
       }
-      if (typeof nickname === 'string') nicknames.set(memberId, nickname);
+      if (typeof nickname === 'string') {
+        nicknames.set(memberId, nickname);
+        const participant = participants.get(memberId);
+        if (participant) {
+          participant.nickname = nickname;
+          broadcastPlaza({ type: 'user_joined', ...participant, ts: Date.now() });
+        }
+      }
       if (isInt(age)) {
         const profile = profiles.get(memberId) ?? { name: currentNickname(token, memberId), age };
         profiles.set(memberId, { ...profile, age });

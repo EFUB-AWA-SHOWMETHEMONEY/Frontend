@@ -77,11 +77,13 @@ export default function ProfilePanel({ onClose }: { onClose: () => void }) {
         />
       ) : (
         <>
-          <dl className="flex flex-col gap-5">
+          <dl aria-busy={myInfo.isPending} className="flex flex-col gap-5">
             {rows.map(({ label, value }) => (
               <div key={label} className={CARD_CLASS}>
                 <dt className="text-brown-muted">{label}</dt>
-                <dd className="truncate text-[#1c1b1f]">{value}</dd>
+                <dd className="truncate text-[#1c1b1f]">
+                  {myInfo.isPending ? <span className="text-brown-light">불러오는 중</span> : value}
+                </dd>
               </div>
             ))}
           </dl>

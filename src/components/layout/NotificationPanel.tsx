@@ -1,12 +1,10 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { useStore } from 'zustand';
 import Badge from '@/components/common/Badge';
 import { NOTIFICATION_BADGES, NOTIFICATION_LABELS } from '@/constants/notification';
-import { useNotificationSetting } from '@/hooks/useNotificationSetting';
+import { useNotificationEnabled, useNotificationSetting } from '@/hooks/useNotificationSetting';
 import { useLocalNotificationActions, useNotifications } from '@/hooks/useNotifications';
-import { notificationStore } from '@/stores/notificationStore';
 import type { MoaNotification } from '@/types/notification';
 import { formatRelativeTime, toServerIso } from '@/utils/notification';
 import HeaderPanel from './HeaderPanel';
@@ -16,7 +14,7 @@ const NOW_REFRESH_MS = 30 * 1000;
 export default function NotificationPanel({ onClose }: { onClose: () => void }) {
   const { data, isPending, isError } = useNotifications();
   const notifications = data?.notifications ?? [];
-  const enabled = useStore(notificationStore, (state) => state.enabled);
+  const enabled = useNotificationEnabled();
   const setting = useNotificationSetting();
   const [now, setNow] = useState(() => Date.now());
   const toggleLabelId = useId();
@@ -62,7 +60,7 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
           aria-checked={enabled}
           aria-labelledby={toggleLabelId}
           disabled={setting.isPending}
-          onClick={() => setting.mutate(!enabled)}
+          onClick={() => setting.toggle(!enabled)}
           className="shrink-0 cursor-pointer disabled:cursor-wait"
         >
           <Image

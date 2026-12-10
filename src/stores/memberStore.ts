@@ -93,3 +93,8 @@ let hydration: Promise<void> | undefined;
 export function hydrateMemberStore() {
   return (hydration ??= Promise.resolve(memberStore.persist.rehydrate()));
 }
+
+export async function resetMemberStore() {
+  await hydrateMemberStore();
+  memberStore.setState({ ...memberStore.getInitialState(), hydrated: true });
+}

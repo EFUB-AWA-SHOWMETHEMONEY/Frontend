@@ -7,23 +7,23 @@ import ProfilePanel from './ProfilePanel';
 import CharacterAvatar from '@/components/common/CharacterAvatar';
 import { useHeaderScale } from '@/hooks/useHeaderScale';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { useNotificationEnabled } from '@/hooks/useNotificationSetting';
 import { useNotifications } from '@/hooks/useNotifications';
-import { useStore } from 'zustand';
 import { headerPanelStore } from '@/stores/headerPanelStore';
-import { notificationStore } from '@/stores/notificationStore';
 
 type HeaderPanelKey = 'profile' | 'notification';
 
 export interface HeaderProps {
   nickname: string;
   balance?: number;
+  onRetryBalance?: () => void;
 }
-export default function Header({ nickname, balance }: HeaderProps) {
+export default function Header({ nickname, balance, onRetryBalance }: HeaderProps) {
   const zoom = useHeaderScale();
   const balanceText = balance === undefined ? '-' : balance.toLocaleString('ko-KR');
   const { species, item } = useMyCharacter();
   const notifications = useNotifications();
-  const notificationEnabled = useStore(notificationStore, (state) => state.enabled);
+  const notificationEnabled = useNotificationEnabled();
   const unreadCount = notificationEnabled ? (notifications.data?.unreadCount ?? 0) : 0;
   const pathname = usePathname();
   const lastPathname = useRef(pathname);
@@ -58,6 +58,7 @@ export default function Header({ nickname, balance }: HeaderProps) {
       >
         <button
           type="button"
+          aria-label={nickname ? `${nickname} 프로필 열기` : '프로필 열기'}
           aria-haspopup="dialog"
           aria-expanded={openPanel === 'profile'}
           onClick={() => togglePanel('profile')}
@@ -73,10 +74,26 @@ export default function Header({ nickname, balance }: HeaderProps) {
           <div
             role="group"
             className="flex min-w-[148px] items-center justify-between gap-6 rounded-full bg-cream px-3 py-[7px] text-2xl leading-7"
-            aria-label={balance === undefined ? '보유금 불러오는 중' : `보유금 ${balanceText}`}
+            aria-label={
+              balance !== undefined
+                ? `보유금 ${balanceText}`
+                : onRetryBalance
+                  ? '보유금을 불러오지 못했어요'
+                  : '보유금 불러오는 중'
+            }
           >
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
-            <span>{balanceText}</span>
+            {balance === undefined && onRetryBalance ? (
+              <button
+                type="button"
+                onClick={onRetryBalance}
+                className="cursor-pointer text-lg text-red hover:underline"
+              >
+                다시 시도
+              </button>
+            ) : (
+              <span>{balanceText}</span>
+            )}
           </div>
           <button
             type="button"
