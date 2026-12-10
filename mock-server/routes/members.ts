@@ -10,6 +10,7 @@ import { removeFromPlaza } from '../socket/plaza';
 import {
   currentNickname,
   deleteMember,
+  equippedItems,
   INITIAL_MONEY,
   isActiveMember,
   isNicknameTaken,
@@ -26,7 +27,7 @@ const WITHDRAWAL_BLOCKED_NICKNAME = 'busy';
 function getMyInfo(token: string, memberId: number): MyInfoResponse {
   const nickname = currentNickname(token, memberId);
   const { name, age } = profiles.get(memberId) ?? { name: nickname, age: 10 };
-  const equippedItem = participants.get(memberId)?.equippedItem;
+  const equippedItem = equippedItems.get(memberId);
   return {
     memberId,
     name,

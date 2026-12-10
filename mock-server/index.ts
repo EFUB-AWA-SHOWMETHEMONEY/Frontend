@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createRequestHandler } from './http';
 import { attendanceRoutes } from './routes/attendance';
 import { authRoutes } from './routes/auth';
+import { inventoryRoutes } from './routes/inventory';
 import { memberRoutes } from './routes/members';
 import { notificationRoutes } from './routes/notifications';
 import { plazaRoutes } from './routes/plaza';
@@ -16,6 +17,7 @@ const server = http.createServer(
     ...memberRoutes,
     ...attendanceRoutes,
     ...notificationRoutes,
+    ...inventoryRoutes,
     ...plazaRoutes,
   ]),
 );

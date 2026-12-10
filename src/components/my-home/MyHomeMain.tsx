@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@/api/client';
 import Button, { buttonStyles } from '@/components/common/Button';
 import Character from '@/components/common/Character';
 import Input from '@/components/common/Input';
@@ -13,14 +15,17 @@ import {
   type CharacterItemKey,
   type Species,
 } from '@/constants/character';
-import { findProduct, type ShopProduct } from '@/constants/shop';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useInventory, useInventorySearch } from '@/hooks/useInventory';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
-import { useShopStore } from '@/hooks/useShopStore';
-import { getCharacterTop } from '@/utils/character';
+import { useSaveEquipment } from '@/hooks/useSaveEquipment';
+import type { InventoryResponse } from '@/types/inventory';
+import { getCharacterTop, getItemKey } from '@/utils/character';
 
 const COLUMNS = 5;
 const MIN_SLOTS = COLUMNS * 2;
 const TOAST_DURATION_MS = 3000;
+const SEARCH_DEBOUNCE_MS = 300;
 const PREVIEW_SCALE = 16;
 const PREVIEW_DIRECTION = 'left';
 const PREVIEW_TOP = 7;
@@ -33,13 +38,49 @@ const previewTop = (species: Species) => {
   return PREVIEW_TOP + Math.max(0, -Math.min(...tops)) * PREVIEW_SCALE;
 };
 
+type ListStatus = { message: string; error: boolean } | null;
+
+function getListStatus(
+  inventory: UseQueryResult<InventoryResponse>,
+  search: UseQueryResult<InventoryResponse>,
+  keyword: string,
+): ListStatus {
+  // 다시 불러오기가 실패해도 이미 받은 목록이 있으면 그대로 보여줌
+  if (!inventory.data) {
+    return inventory.isError
+      ? { message: '아이템을 불러오지 못했어요', error: true }
+      : { message: '아이템을 불러오는 중이에요', error: false };
+  }
+  if (inventory.data.inventoryList.length === 0) {
+    return { message: '아직 보유한 아이템이 없어요', error: false };
+  }
+  if (!keyword) return null;
+  if (!search.data) {
+    return search.isError
+      ? { message: '아이템을 검색하지 못했어요', error: true }
+      : { message: '아이템을 찾는 중이에요', error: false };
+  }
+  if (search.data.inventoryList.length === 0) {
+    return search.isPlaceholderData
+      ? { message: '아이템을 찾는 중이에요', error: false }
+      : { message: `'${keyword}'에 해당하는 아이템이 없어요`, error: false };
+  }
+  return null;
+}
+
 export default function MyHomeMain() {
-  const { species, item: equippedItem } = useMyCharacter();
-  const inventory = useShopStore((state) => state.inventory);
+  const { species, item: myInfoItem } = useMyCharacter();
+  const inventory = useInventory();
+  const ownedItems = inventory.data?.inventoryList ?? [];
+  const equippedId = ownedItems.find((item) => item.isEquipped)?.inventoryId ?? null;
   const [query, setQuery] = useState('');
   // undefined면 아직 바꾸지 않은 상태라 현재 착용 아이템을 보여줌
-  const [draftItem, setDraftItem] = useState<CharacterItemKey | null>();
-  const wornItem = draftItem === undefined ? equippedItem : draftItem;
+  const [draftId, setDraftId] = useState<number | null>();
+  const wornId = draftId === undefined ? equippedId : draftId;
+  // 인벤토리를 받기 전에는 회원 정보의 착용 아이템으로 미리보기
+  const wornItem = inventory.data
+    ? getItemKey(ownedItems.find((item) => item.inventoryId === wornId))
+    : myInfoItem;
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
   useEffect(() => {
@@ -48,18 +89,53 @@ export default function MyHomeMain() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const keyword = query.trim();
-  const ownedProducts = inventory
-    .map((entry) => findProduct(entry.productId))
-    .filter((product): product is ShopProduct => !!product);
-  const products = ownedProducts.filter((product) => product.name.includes(keyword));
-  const slotCount = Math.max(MIN_SLOTS, Math.ceil(products.length / COLUMNS) * COLUMNS);
-  const emptyMessage =
-    ownedProducts.length === 0
-      ? '아직 보유한 아이템이 없어요'
-      : products.length === 0
-        ? `'${keyword}'에 해당하는 아이템이 없어요`
-        : null;
+  const trimmedQuery = query.trim();
+  // 검색어를 지우면 기다리지 않고 바로 전체 목록으로. 지운 뒤 이전 검색어가 남아 있지 않도록 디바운스도 바로 비움
+  const debouncedQuery = useDebouncedValue(trimmedQuery, trimmedQuery ? SEARCH_DEBOUNCE_MS : 0);
+  const keyword = trimmedQuery && debouncedQuery;
+  const search = useInventorySearch(keyword);
+  const items = keyword ? (search.data?.inventoryList ?? []) : ownedItems;
+  const listStatus = getListStatus(inventory, search, keyword);
+  const { save, retrySync, syncFailed } = useSaveEquipment();
+
+  // 한 번에 하나만 착용: 고른 아이템 외에 장착된 건 모두 해제
+  const handleSave = () => {
+    if (wornId !== null && !ownedItems.some((item) => item.inventoryId === wornId)) {
+      setToast({ id: Date.now(), message: '보유하지 않은 아이템이에요' });
+      return;
+    }
+    const unequipIds = ownedItems
+      .filter((item) => item.isEquipped && item.inventoryId !== wornId)
+      .map((item) => item.inventoryId);
+    const savedDraftId = draftId;
+    save.mutate(
+      { unequipIds, equipId: wornId !== equippedId ? wornId : null },
+      {
+        onSuccess: ({ synced }) => {
+          if (!synced) {
+            setToast({ id: Date.now(), message: '저장했지만 착용 상태를 불러오지 못했어요' });
+            return;
+          }
+          // 저장하는 동안 다른 아이템을 골랐다면 그 선택은 유지
+          setDraftId((current) => (current === savedDraftId ? undefined : current));
+          setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
+        },
+        onError: (error) => {
+          const message =
+            error instanceof ApiError ? error.message : '착용 아이템을 저장하지 못했어요';
+          setToast({ id: Date.now(), message });
+        },
+      },
+    );
+  };
+  const handleRetrySync = () => {
+    retrySync.mutate(undefined, {
+      onSuccess: (synced) => {
+        if (!synced) setToast({ id: Date.now(), message: '착용 상태를 불러오지 못했어요' });
+      },
+    });
+  };
+  const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
 
   return (
     <>
@@ -102,24 +178,41 @@ export default function MyHomeMain() {
                 </span>
               }
             />
-            <Button
-              variant="bank"
-              size="tab"
-              disabled={wornItem === equippedItem}
-              onClick={() => {
-                // TODO: 착용 아이템 저장 API 연동 후 성공 시 useMyInfo 쿼리 무효화 + setDraftItem(undefined)
-                setToast({ id: Date.now(), message: '착용 아이템 저장은 준비 중이에요' });
-              }}
-            >
-              저장
-            </Button>
+            {syncFailed ? (
+              <Button
+                variant="bank"
+                size="tab"
+                disabled={retrySync.isPending}
+                onClick={handleRetrySync}
+              >
+                다시 불러오기
+              </Button>
+            ) : (
+              <Button
+                variant="bank"
+                size="tab"
+                disabled={!inventory.data || wornId === equippedId || save.isPending}
+                onClick={handleSave}
+              >
+                저장
+              </Button>
+            )}
           </div>
-          {emptyMessage ? (
+          {listStatus?.error ? (
             <p
+              key="error"
+              role="alert"
+              className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
+            >
+              {listStatus.message}
+            </p>
+          ) : listStatus ? (
+            <p
+              key="status"
               role="status"
               className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
             >
-              {emptyMessage}
+              {listStatus.message}
             </p>
           ) : (
             // border-r은 스크롤바와 마지막 열 사이 간격용
@@ -129,8 +222,8 @@ export default function MyHomeMain() {
               className="grid min-h-0 flex-1 [scrollbar-color:var(--color-beige)_var(--color-cream)] auto-rows-[200px] gap-10 overflow-y-auto border-r-10 border-cream"
             >
               {Array.from({ length: slotCount }, (_, index) => {
-                const product = products[index];
-                if (!product) {
+                const item = items[index];
+                if (!item) {
                   return (
                     <li
                       key={`empty-${index}`}
@@ -139,24 +232,43 @@ export default function MyHomeMain() {
                     />
                   );
                 }
-                const selected = product.itemKey === wornItem;
+                // 스프라이트가 없는 아이템은 캐릭터에 입혀볼 수 없어 선택 불가.
+                // disabled 대신 aria-disabled로 두어 포커스와 이유 안내가 가능하게 함
+                const itemKey = getItemKey(item);
+                const imageSrc = itemKey ? `${PIXELATED_ITEM_DIR}/${itemKey}.svg` : item.imageUrl;
+                const selected = item.inventoryId === wornId;
                 return (
-                  <li key={product.id}>
+                  <li key={item.inventoryId}>
                     <button
                       type="button"
-                      aria-pressed={selected}
-                      aria-label={product.name}
-                      onClick={() => setDraftItem(selected ? null : product.itemKey)}
-                      className={`flex size-full items-center justify-center rounded-[10px] border-3 bg-cream p-2.5 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brown-dark enabled:cursor-pointer ${selected ? 'border-brown-dark' : 'border-brown-light'}`}
+                      aria-pressed={itemKey ? selected : undefined}
+                      aria-disabled={!itemKey}
+                      aria-label={itemKey ? item.name : `${item.name} (입혀볼 수 없는 아이템)`}
+                      title={itemKey ? undefined : '캐릭터에 입혀볼 수 없는 아이템이에요'}
+                      onClick={() => {
+                        if (!itemKey) {
+                          setToast({
+                            id: Date.now(),
+                            message: '캐릭터에 입혀볼 수 없는 아이템이에요',
+                          });
+                          return;
+                        }
+                        setDraftId(selected ? null : item.inventoryId);
+                      }}
+                      className={`flex size-full items-center justify-center rounded-[10px] border-3 bg-cream p-2.5 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brown-dark ${itemKey ? 'cursor-pointer' : 'cursor-not-allowed'} ${selected ? 'border-brown-dark' : 'border-brown-light'}`}
                     >
-                      <Image
-                        src={`${PIXELATED_ITEM_DIR}/${product.itemKey}.svg`}
-                        alt=""
-                        width={120}
-                        height={50}
-                        unoptimized
-                        className="h-[50px] w-[120px] object-contain [image-rendering:pixelated]"
-                      />
+                      {imageSrc ? (
+                        <Image
+                          src={imageSrc}
+                          alt=""
+                          width={120}
+                          height={50}
+                          unoptimized
+                          className="h-[50px] w-[120px] object-contain [image-rendering:pixelated]"
+                        />
+                      ) : (
+                        <span className="text-xl text-brown-muted">{item.name}</span>
+                      )}
                     </button>
                   </li>
                 );

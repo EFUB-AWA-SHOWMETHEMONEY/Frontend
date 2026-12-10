@@ -6,7 +6,7 @@ import {
   type MovePayload,
   type PlazaParticipant,
 } from '../../src/types/socket';
-import { currentNickname, isActiveMember, moveSeqs, participants } from '../store';
+import { currentNickname, equippedItems, isActiveMember, moveSeqs, participants } from '../store';
 import { clamp, isInt, parseJsonObject } from '../utils';
 import { broadcastPlaza, clients, sendError, type Client } from './clients';
 
@@ -100,7 +100,7 @@ function joinPlaza(client: Client) {
   const me: PlazaParticipant = {
     memberId: client.memberId,
     nickname: currentNickname(client.nickname, client.memberId),
-    equippedItem: null,
+    equippedItem: equippedItems.get(client.memberId) ?? null,
     x: PLAZA_WIDTH / 2,
     y: PLAZA_HEIGHT / 2,
   };

@@ -7,6 +7,8 @@ export interface Ctx {
   req: IncomingMessage;
   res: ServerResponse;
   searchParams: URLSearchParams;
+  // path의 :name 자리에 들어온 값
+  params: Record<string, string>;
   sendJson: (status: number, body: ApiResponse<unknown>) => void;
   ok: (data: unknown, message: string, status?: number) => void;
   fail: (status: number, errorCode: string, message: string) => void;
@@ -30,7 +32,12 @@ export function clearRefreshCookie(res: ServerResponse) {
   );
 }
 
-function createCtx(req: IncomingMessage, res: ServerResponse, searchParams: URLSearchParams): Ctx {
+function createCtx(
+  req: IncomingMessage,
+  res: ServerResponse,
+  searchParams: URLSearchParams,
+  params: Record<string, string>,
+): Ctx {
   const sendJson: Ctx['sendJson'] = (status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body));
@@ -87,6 +94,7 @@ function createCtx(req: IncomingMessage, res: ServerResponse, searchParams: URLS
     req,
     res,
     searchParams,
+    params,
     sendJson,
     ok,
     fail,
@@ -116,6 +124,31 @@ function runSafely(res: ServerResponse, run: () => void) {
   }
 }
 
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+function matchPath(pattern: string, pathname: string): Record<string, string> | null {
+  const expected = pattern.split('/');
+  const actual = pathname.split('/');
+  if (expected.length !== actual.length) return null;
+  const params: Record<string, string> = {};
+  for (const [i, segment] of expected.entries()) {
+    if (segment.startsWith(':')) {
+      const value = actual[i] === '' ? null : decodeSegment(actual[i]);
+      if (value === null) return null;
+      params[segment.slice(1)] = value;
+    } else if (segment !== actual[i]) {
+      return null;
+    }
+  }
+  return params;
+}
+
 export function createRequestHandler(routes: Route[]) {
   return (req: IncomingMessage, res: ServerResponse) => {
     // withCredentials 요청은 * 대신 요청 origin을 그대로 허용해야 함
@@ -127,8 +160,13 @@ export function createRequestHandler(routes: Route[]) {
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
 
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
-    const route = routes.find((r) => r.method === req.method && r.path === pathname);
-    if (!route) return res.writeHead(404).end();
-    runSafely(res, () => route.handle(createCtx(req, res, searchParams)));
+    // 먼저 맞는 라우트가 처리하므로 같은 메서드라면 정적 경로를 :param 경로보다 앞에 둘 것
+    for (const route of routes) {
+      if (route.method !== req.method) continue;
+      const params = matchPath(route.path, pathname);
+      if (!params) continue;
+      return runSafely(res, () => route.handle(createCtx(req, res, searchParams, params)));
+    }
+    res.writeHead(404).end();
   };
 }
