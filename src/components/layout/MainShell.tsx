@@ -25,7 +25,7 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
 export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const nickname = useMyInfo().data?.nickname ?? '';
-  const balance = useMyMoney().data?.money;
+  const myMoney = useMyMoney();
   const quizRewards = useQuizStore((state) => state.totalRewards);
   useEffect(() => {
     void hydrateMemberStore();
@@ -34,7 +34,12 @@ export default function MainShell({ children }: { children: ReactNode }) {
   const header = (
     <Header
       nickname={nickname}
-      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : balance}
+      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : myMoney.data?.money}
+      onRetryBalance={
+        pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
+          ? () => void myMoney.refetch()
+          : undefined
+      }
     />
   );
   if (pathname === '/auction' || pathname.startsWith('/auction/')) {

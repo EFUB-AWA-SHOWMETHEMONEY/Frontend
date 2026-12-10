@@ -34,16 +34,15 @@ const BUILDING_LABELS = Object.fromEntries(
 export default function PlazaView() {
   const { playerRef, positionRef, pendingEntranceId, motionStore } = usePlayerMovement();
   usePlazaSocket(positionRef);
-  const myNickname = useStore(plazaStore, (state) =>
+  const plazaNickname = useStore(plazaStore, (state) =>
     state.myMemberId === null ? undefined : state.participants[state.myMemberId]?.nickname,
   );
-  const fallbackNickname = useMyInfo().data?.nickname;
-  const nickname = myNickname ?? fallbackNickname ?? '';
+  const nickname = useMyInfo().data?.nickname ?? plazaNickname ?? '';
   const [justLoggedIn] = useState(() => !authStore.getState().plazaWelcomed);
   const [showWelcome, setShowWelcome] = useState(justLoggedIn);
-  const attendance = useAttendanceReward(justLoggedIn);
-  const [rewardToastDone, setRewardToastDone] = useState(false);
-  const showReward = !showWelcome && attendance.isSuccess && !rewardToastDone;
+  const { today, rewarded } = useAttendanceReward();
+  const rewardNotifiedOn = useStore(authStore, (state) => state.rewardNotifiedOn);
+  const showReward = !showWelcome && rewarded && rewardNotifiedOn !== today;
 
   useEffect(() => {
     if (!showWelcome) return;
@@ -54,9 +53,12 @@ export default function PlazaView() {
 
   useEffect(() => {
     if (!showReward) return;
-    const timer = window.setTimeout(() => setRewardToastDone(true), TOAST_DURATION_MS);
+    const timer = window.setTimeout(
+      () => authStore.getState().markRewardNotified(today),
+      TOAST_DURATION_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [showReward]);
+  }, [showReward, today]);
 
   const toastMessage = pendingEntranceId
     ? `${BUILDING_LABELS[pendingEntranceId]}은 준비 중이에요`

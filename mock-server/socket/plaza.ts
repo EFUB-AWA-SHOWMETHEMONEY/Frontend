@@ -6,7 +6,7 @@ import {
   type MovePayload,
   type PlazaParticipant,
 } from '../../src/types/socket';
-import { moveSeqs, participants } from '../store';
+import { currentNickname, moveSeqs, participants } from '../store';
 import { clamp, isInt, parseJsonObject } from '../utils';
 import { broadcastPlaza, sendError, type Client } from './clients';
 
@@ -81,7 +81,7 @@ export function handleChat(client: Client, body: string) {
   broadcastPlaza({
     type: 'chat_message',
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     text: trimmed.replace(/바보/g, (word) => '*'.repeat(word.length)), // 금지어 마스킹 흉내
     ts: now,
   });
@@ -98,7 +98,7 @@ function joinPlaza(client: Client) {
 
   const me: PlazaParticipant = {
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     equippedItem: null,
     x: PLAZA_WIDTH / 2,
     y: PLAZA_HEIGHT / 2,

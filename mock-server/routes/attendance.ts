@@ -12,7 +12,7 @@ export const attendanceRoutes: Route[] = [
       const me = ctx.authMember();
       if (!me) return;
       const { memberId } = me;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
       if (attendedOn.get(memberId) === today) {
         return ctx.fail(409, 'ALREADY_ATTENDED', '이미 오늘의 보상을 받았습니다.');
       }

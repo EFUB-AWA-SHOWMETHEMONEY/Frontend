@@ -61,7 +61,9 @@ export function isNicknameTaken(nickname: string, exceptMemberId?: number) {
     target === EXPIRED_ACCESS_TOKEN ||
     [...memberIds].some(
       ([token, memberId]) =>
-        memberId !== exceptMemberId && currentNickname(token, memberId).toLowerCase() === target,
+        memberId !== exceptMemberId &&
+        (token.toLowerCase() === target ||
+          currentNickname(token, memberId).toLowerCase() === target),
     ) ||
     BOT_NICKNAMES.some((bot) => bot.toLowerCase() === target)
   );

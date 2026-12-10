@@ -5,6 +5,7 @@ import type {
   UpdateMyInfoRequest,
 } from '../../src/types/member';
 import { clearRefreshCookie, type Route } from '../http';
+import { broadcastPlaza } from '../socket/clients';
 import {
   currentNickname,
   deleteMember,
@@ -66,7 +67,14 @@ export const memberRoutes: Route[] = [
         if (typeof nickname === 'string' && isNicknameTaken(nickname, memberId)) {
           return ctx.fail(409, 'DUPLICATE_NICKNAME', '이미 사용 중인 닉네임입니다.');
         }
-        if (typeof nickname === 'string') nicknames.set(memberId, nickname);
+        if (typeof nickname === 'string') {
+          nicknames.set(memberId, nickname);
+          const participant = participants.get(memberId);
+          if (participant) {
+            participant.nickname = nickname;
+            broadcastPlaza({ type: 'user_joined', ...participant, ts: Date.now() });
+          }
+        }
         if (isInt(age)) {
           const profile = profiles.get(memberId) ?? { name: currentNickname(token, memberId), age };
           profiles.set(memberId, { ...profile, age });
