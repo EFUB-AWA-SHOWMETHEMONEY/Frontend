@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@/api/client';
 import Button, { buttonStyles } from '@/components/common/Button';
 import Character from '@/components/common/Character';
 import Input from '@/components/common/Input';
@@ -16,6 +17,7 @@ import {
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useInventory, useInventorySearch } from '@/hooks/useInventory';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
+import { useSaveEquipment } from '@/hooks/useSaveEquipment';
 import { getCharacterTop, getItemKey } from '@/utils/character';
 
 const COLUMNS = 5;
@@ -57,6 +59,32 @@ export default function MyHomeMain() {
   const ownedItems = inventory.data?.inventoryList ?? [];
   const items = keyword ? (search.data?.inventoryList ?? []) : ownedItems;
   const listError = inventory.isError || (!!keyword && search.isError);
+  const saveEquipment = useSaveEquipment();
+
+  // 한 번에 하나만 착용: 고른 아이템 외에 장착된 건 모두 해제
+  const handleSave = () => {
+    const equipped = ownedItems.filter((item) => item.isEquipped);
+    const unequipIds = equipped
+      .filter((item) => !wornItem || getItemKey(item) !== wornItem)
+      .map((item) => item.inventoryId);
+    const target = wornItem
+      ? ownedItems.find((item) => !item.isEquipped && getItemKey(item) === wornItem)
+      : undefined;
+    saveEquipment.mutate(
+      { unequipIds, equipId: target?.inventoryId ?? null },
+      {
+        onSuccess: () => {
+          setDraftItem(undefined);
+          setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
+        },
+        onError: (error) => {
+          const message =
+            error instanceof ApiError ? error.message : '착용 아이템을 저장하지 못했어요';
+          setToast({ id: Date.now(), message });
+        },
+      },
+    );
+  };
   const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
   const emptyMessage = inventory.isPending
     ? '아이템을 불러오는 중이에요'
@@ -118,11 +146,8 @@ export default function MyHomeMain() {
             <Button
               variant="bank"
               size="tab"
-              disabled={wornItem === equippedItem}
-              onClick={() => {
-                // TODO: 착용 아이템 저장 API 연동 후 성공 시 useMyInfo 쿼리 무효화 + setDraftItem(undefined)
-                setToast({ id: Date.now(), message: '착용 아이템 저장은 준비 중이에요' });
-              }}
+              disabled={wornItem === equippedItem || inventory.isPending || saveEquipment.isPending}
+              onClick={handleSave}
             >
               저장
             </Button>
