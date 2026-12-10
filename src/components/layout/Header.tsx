@@ -12,7 +12,7 @@ type HeaderPanelKey = 'profile' | 'notification';
 
 export interface HeaderProps {
   nickname: string;
-  balance: number;
+  balance?: number;
 }
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
@@ -55,10 +55,10 @@ export default function Header({ nickname, balance }: HeaderProps) {
           <div
             role="group"
             className="flex min-w-[148px] items-center justify-between gap-6 rounded-full bg-cream px-3 py-[7px] text-2xl leading-7"
-            aria-label={`보유금 ${balance.toLocaleString('ko-KR')}`}
+            aria-label={`보유금 ${balance?.toLocaleString('ko-KR') ?? ''}`}
           >
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
-            <span>{balance.toLocaleString('ko-KR')}</span>
+            <span>{balance?.toLocaleString('ko-KR')}</span>
           </div>
           <button
             type="button"

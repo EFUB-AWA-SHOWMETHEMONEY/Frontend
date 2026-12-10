@@ -13,6 +13,11 @@ export interface MyEquippedItem {
   imageUrl: string | null;
 }
 
+export interface MyMoneyResponse {
+  memberId: number;
+  money: number;
+}
+
 export interface MyInfoResponse extends MemberProfile {
   memberId: number;
   equippedItemList: MyEquippedItem[];

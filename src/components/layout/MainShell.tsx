@@ -2,12 +2,12 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { useStore } from 'zustand';
 import Header from './Header';
 import DesignViewport, { HeaderZoomContext } from './DesignViewport';
 import AuctionViewport from '@/components/auction/AuctionViewport';
 import { useMyInfo } from '@/hooks/useMyInfo';
-import { hydrateMemberStore, memberStore } from '@/stores/memberStore';
+import { useMyMoney } from '@/hooks/useMyMoney';
+import { hydrateMemberStore } from '@/stores/memberStore';
 import { useQuizStore } from '@/stores/quizStore';
 import { dailyQuiz } from '@/constants/quiz';
 
@@ -25,7 +25,7 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
 export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const nickname = useMyInfo().data?.nickname ?? '';
-  const balance = useStore(memberStore, (state) => state.balance);
+  const balance = useMyMoney().data?.money;
   const quizRewards = useQuizStore((state) => state.totalRewards);
   useEffect(() => {
     void hydrateMemberStore();
