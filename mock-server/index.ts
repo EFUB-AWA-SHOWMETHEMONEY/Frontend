@@ -10,6 +10,7 @@ import type {
   SocialSignupRequest,
 } from '../src/types/auth';
 import type { AttendanceResponse } from '../src/types/attendance';
+import type { MoaNotification, NotificationListResponse } from '../src/types/notification';
 import type {
   MyInfoResponse,
   MyMoneyResponse,
@@ -102,6 +103,41 @@ const INITIAL_MONEY = 1000;
 const ATTENDANCE_REWARD = 500;
 const moneys = new Map<number, number>();
 const attendedOn = new Map<number, string>();
+
+const NOTIFICATION_EXPIRE_DAYS = 30;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const toKstDateTime = (time: number) =>
+  new Date(time + 9 * 60 * MINUTE_MS).toISOString().slice(0, 19);
+
+const notifications = new Map<number, (MoaNotification & { expired: boolean })[]>();
+let nextNotificationId = 1;
+function getNotifications(memberId: number) {
+  let list = notifications.get(memberId);
+  if (!list) {
+    const now = Date.now();
+    const samples: [MoaNotification['type'], string, number, boolean, boolean][] = [
+      ['AUCTION', '경매에서 낙찰되었습니다!', 5 * MINUTE_MS, false, false],
+      ['TRADE', '짤랑님이 거래를 수락했습니다.', 3 * 60 * MINUTE_MS, false, false],
+      ['DEPOSIT', '예금 상품이 만기되었습니다.', 2 * DAY_MS, true, false],
+      ['TRADE', '만료된 알림입니다.', DAY_MS, false, true],
+      ['DEPOSIT', '30일이 지난 알림입니다.', 31 * DAY_MS, false, false],
+    ];
+    list = samples.map(([type, content, ago, isRead, expired]) => ({
+      notificationId: nextNotificationId++,
+      type,
+      content,
+      isRead,
+      expired,
+      createdAt: toKstDateTime(now - ago),
+    }));
+    notifications.set(memberId, list);
+  }
+  const expireBefore = toKstDateTime(Date.now() - NOTIFICATION_EXPIRE_DAYS * DAY_MS);
+  return list
+    .filter((n) => !n.expired && n.createdAt >= expireBefore)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.notificationId - a.notificationId);
+}
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
@@ -543,6 +579,7 @@ const server = http.createServer((req, res) => {
     nicknames.delete(memberId);
     moneys.delete(memberId);
     attendedOn.delete(memberId);
+    notifications.delete(memberId);
     refreshTokens.delete(memberId);
     for (const [loginId, account] of accounts) {
       if (account.memberId === memberId) accounts.delete(loginId);
@@ -655,6 +692,39 @@ const server = http.createServer((req, res) => {
   }
 
   const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === 'GET' && pathname === '/api/notifications') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    const read = searchParams.get('read');
+    if (read !== null && read !== 'true' && read !== 'false') {
+      return sendJson(400, {
+        success: false,
+        errorCode: 'BAD_REQUEST',
+        data: null,
+        message: '잘못된 요청입니다.',
+      });
+    }
+    const active = getNotifications(memberId);
+    return sendJson(200, {
+      success: true,
+      data: {
+        unreadCount: active.filter((n) => !n.isRead).length,
+        notifications: active
+          .filter((n) => read === null || n.isRead === (read === 'true'))
+          .map(({ notificationId, type, content, isRead, createdAt }) => ({
+            notificationId,
+            type,
+            content,
+            isRead,
+            createdAt,
+          })),
+      } satisfies NotificationListResponse,
+      message: '내 알림 목록 조회 요청이 성공했습니다.',
+    });
+  }
+
   if (req.method === 'GET' && pathname === '/api/members/nickname-check') {
     const nickname = searchParams.get('nickname') ?? '';
     if (nickname.trim() === '' || nickname.length > 10) {
