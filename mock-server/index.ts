@@ -9,6 +9,7 @@ import type {
   SocialLoginRequest,
   SocialSignupRequest,
 } from '../src/types/auth';
+import type { AttendanceResponse } from '../src/types/attendance';
 import type {
   MyInfoResponse,
   MyMoneyResponse,
@@ -98,6 +99,9 @@ const profiles = new Map<number, { name: string; age: number }>();
 // 목업: 액세스 토큰은 가입할 때의 닉네임으로 유지하고, 수정한 닉네임은 따로 보관
 const nicknames = new Map<number, string>();
 const INITIAL_MONEY = 1000;
+const ATTENDANCE_REWARD = 500;
+const moneys = new Map<number, number>();
+const attendedOn = new Map<number, string>();
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
@@ -537,6 +541,8 @@ const server = http.createServer((req, res) => {
     memberIds.delete(token);
     profiles.delete(memberId);
     nicknames.delete(memberId);
+    moneys.delete(memberId);
+    attendedOn.delete(memberId);
     refreshTokens.delete(memberId);
     for (const [loginId, account] of accounts) {
       if (account.memberId === memberId) accounts.delete(loginId);
@@ -593,6 +599,30 @@ const server = http.createServer((req, res) => {
     };
   };
 
+  if (req.method === 'POST' && req.url === '/api/attendance') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (attendedOn.get(memberId) === today) {
+      return sendJson(409, {
+        success: false,
+        errorCode: 'ALREADY_ATTENDED',
+        data: null,
+        message: '이미 오늘의 보상을 받았습니다.',
+      });
+    }
+    attendedOn.set(memberId, today);
+    const balance = (moneys.get(memberId) ?? INITIAL_MONEY) + ATTENDANCE_REWARD;
+    moneys.set(memberId, balance);
+    return sendJson(200, {
+      success: true,
+      data: { memberId, balance } satisfies AttendanceResponse,
+      message: '출석 보상 지급 성공.',
+    });
+  }
+
   if (req.method === 'GET' && req.url === '/api/members/me') {
     const token = authenticate();
     if (token === null) return;
@@ -619,7 +649,7 @@ const server = http.createServer((req, res) => {
     }
     return sendJson(200, {
       success: true,
-      data: { memberId, money: INITIAL_MONEY } satisfies MyMoneyResponse,
+      data: { memberId, money: moneys.get(memberId) ?? INITIAL_MONEY } satisfies MyMoneyResponse,
       message: '소유 금액 조회 요청이 성공했습니다.',
     });
   }
