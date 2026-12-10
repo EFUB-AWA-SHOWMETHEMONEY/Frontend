@@ -13,10 +13,9 @@ import {
   type CharacterItemKey,
   type Species,
 } from '@/constants/character';
-import { findProduct, type ShopProduct } from '@/constants/shop';
+import { useInventory } from '@/hooks/useInventory';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
-import { useShopStore } from '@/hooks/useShopStore';
-import { getCharacterTop } from '@/utils/character';
+import { getCharacterTop, getItemKey } from '@/utils/character';
 
 const COLUMNS = 5;
 const MIN_SLOTS = COLUMNS * 2;
@@ -35,7 +34,7 @@ const previewTop = (species: Species) => {
 
 export default function MyHomeMain() {
   const { species, item: equippedItem } = useMyCharacter();
-  const inventory = useShopStore((state) => state.inventory);
+  const inventory = useInventory();
   const [query, setQuery] = useState('');
   // undefined면 아직 바꾸지 않은 상태라 현재 착용 아이템을 보여줌
   const [draftItem, setDraftItem] = useState<CharacterItemKey | null>();
@@ -49,17 +48,18 @@ export default function MyHomeMain() {
   }, [toast]);
 
   const keyword = query.trim();
-  const ownedProducts = inventory
-    .map((entry) => findProduct(entry.productId))
-    .filter((product): product is ShopProduct => !!product);
-  const products = ownedProducts.filter((product) => product.name.includes(keyword));
-  const slotCount = Math.max(MIN_SLOTS, Math.ceil(products.length / COLUMNS) * COLUMNS);
-  const emptyMessage =
-    ownedProducts.length === 0
-      ? '아직 보유한 아이템이 없어요'
-      : products.length === 0
-        ? `'${keyword}'에 해당하는 아이템이 없어요`
-        : null;
+  const ownedItems = inventory.data?.inventoryList ?? [];
+  const items = ownedItems.filter((item) => item.name.includes(keyword));
+  const slotCount = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
+  const emptyMessage = inventory.isPending
+    ? '아이템을 불러오는 중이에요'
+    : inventory.isError
+      ? '아이템을 불러오지 못했어요'
+      : ownedItems.length === 0
+        ? '아직 보유한 아이템이 없어요'
+        : items.length === 0
+          ? `'${keyword}'에 해당하는 아이템이 없어요`
+          : null;
 
   return (
     <>
@@ -116,7 +116,7 @@ export default function MyHomeMain() {
           </div>
           {emptyMessage ? (
             <p
-              role="status"
+              role={inventory.isError ? 'alert' : 'status'}
               className="flex flex-1 items-center justify-center text-2xl text-brown-muted"
             >
               {emptyMessage}
@@ -129,8 +129,8 @@ export default function MyHomeMain() {
               className="grid min-h-0 flex-1 [scrollbar-color:var(--color-beige)_var(--color-cream)] auto-rows-[200px] gap-10 overflow-y-auto border-r-10 border-cream"
             >
               {Array.from({ length: slotCount }, (_, index) => {
-                const product = products[index];
-                if (!product) {
+                const item = items[index];
+                if (!item) {
                   return (
                     <li
                       key={`empty-${index}`}
@@ -139,24 +139,32 @@ export default function MyHomeMain() {
                     />
                   );
                 }
-                const selected = product.itemKey === wornItem;
+                // 스프라이트가 없는 아이템은 캐릭터에 입혀볼 수 없어 선택 불가
+                const itemKey = getItemKey(item);
+                const imageSrc = itemKey ? `${PIXELATED_ITEM_DIR}/${itemKey}.svg` : item.imageUrl;
+                const selected = itemKey !== null && itemKey === wornItem;
                 return (
-                  <li key={product.id}>
+                  <li key={item.inventoryId}>
                     <button
                       type="button"
                       aria-pressed={selected}
-                      aria-label={product.name}
-                      onClick={() => setDraftItem(selected ? null : product.itemKey)}
+                      aria-label={item.name}
+                      disabled={!itemKey}
+                      onClick={() => setDraftItem(selected ? null : itemKey)}
                       className={`flex size-full items-center justify-center rounded-[10px] border-3 bg-cream p-2.5 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-brown-dark enabled:cursor-pointer ${selected ? 'border-brown-dark' : 'border-brown-light'}`}
                     >
-                      <Image
-                        src={`${PIXELATED_ITEM_DIR}/${product.itemKey}.svg`}
-                        alt=""
-                        width={120}
-                        height={50}
-                        unoptimized
-                        className="h-[50px] w-[120px] object-contain [image-rendering:pixelated]"
-                      />
+                      {imageSrc ? (
+                        <Image
+                          src={imageSrc}
+                          alt=""
+                          width={120}
+                          height={50}
+                          unoptimized
+                          className="h-[50px] w-[120px] object-contain [image-rendering:pixelated]"
+                        />
+                      ) : (
+                        <span className="text-xl text-brown-muted">{item.name}</span>
+                      )}
                     </button>
                   </li>
                 );
