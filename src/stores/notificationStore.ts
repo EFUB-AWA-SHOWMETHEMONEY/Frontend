@@ -1,35 +1,23 @@
 import { createStore } from 'zustand/vanilla';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { createMockNotifications } from '@/constants/notification';
-import type { MoaNotification } from '@/types/notification';
 
+// TODO: 알림 설정 조회 API가 생기면 서버 값으로 초기화. 지금은 계정별로 마지막으로 바꾼 값을 기억해 둠
 interface NotificationState {
-  notifications: MoaNotification[];
-  enabled: boolean;
-  markRead: (id: string) => void;
-  remove: (id: string) => void;
-  setEnabled: (enabled: boolean) => void;
-  reset: () => void;
+  enabledByMember: Record<number, boolean>;
+  setEnabled: (memberId: number, enabled: boolean) => void;
 }
 
 export const notificationStore = createStore<NotificationState>()(
   persist(
     (set) => ({
-      notifications: createMockNotifications(),
-      enabled: false,
-      markRead: (id) =>
-        set((state) => ({
-          notifications: state.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
-        })),
-      remove: (id) =>
-        set((state) => ({ notifications: state.notifications.filter((n) => n.id !== id) })),
-      setEnabled: (enabled) => set({ enabled }),
-      reset: () => set({ notifications: createMockNotifications(), enabled: false }),
+      enabledByMember: {},
+      setEnabled: (memberId, enabled) =>
+        set((state) => ({ enabledByMember: { ...state.enabledByMember, [memberId]: enabled } })),
     }),
     {
-      name: 'moamoa-notification-mock-v1',
+      name: 'moamoa-notification-setting-v2',
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ notifications, enabled }) => ({ notifications, enabled }),
+      partialize: ({ enabledByMember }) => ({ enabledByMember }),
     },
   ),
 );

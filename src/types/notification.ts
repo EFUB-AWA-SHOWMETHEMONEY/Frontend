@@ -1,9 +1,19 @@
-export type NotificationType = 'TRADE_REQUEST' | 'SAVING_MATURITY' | 'NOTICE';
+export type NotificationType = 'TRADE' | 'DEPOSIT' | 'AUCTION';
 
 export interface MoaNotification {
-  id: string;
+  notificationId: number;
   type: NotificationType;
-  message: string;
+  content: string;
+  isRead: boolean;
   createdAt: string;
-  read: boolean;
+}
+
+export interface NotificationSettingResponse {
+  memberId: number;
+  enabled: boolean;
+}
+
+export interface NotificationListResponse {
+  unreadCount: number;
+  notifications: MoaNotification[];
 }

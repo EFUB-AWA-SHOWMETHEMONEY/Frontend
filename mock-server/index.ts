@@ -9,7 +9,18 @@ import type {
   SocialLoginRequest,
   SocialSignupRequest,
 } from '../src/types/auth';
-import type { NicknameCheckResponse } from '../src/types/member';
+import type { AttendanceResponse } from '../src/types/attendance';
+import type {
+  MoaNotification,
+  NotificationListResponse,
+  NotificationSettingResponse,
+} from '../src/types/notification';
+import type {
+  MyInfoResponse,
+  MyMoneyResponse,
+  NicknameCheckResponse,
+  UpdateMyInfoRequest,
+} from '../src/types/member';
 import {
   PLAZA_HEIGHT,
   PLAZA_WIDTH,
@@ -89,11 +100,71 @@ const accounts = new Map<string, { password: string; memberId: number; nickname:
 // 목업: 인가코드 하나를 카카오 계정 하나로 취급
 const socialMembers = new Map<string, { memberId: number; nickname: string }>();
 const REGISTER_TOKEN_PREFIX = 'register:';
+const profiles = new Map<number, { name: string; age: number }>();
+// 목업: 액세스 토큰은 가입할 때의 닉네임으로 유지하고, 수정한 닉네임은 따로 보관
+const nicknames = new Map<number, string>();
+const INITIAL_MONEY = 1000;
+const ATTENDANCE_REWARD = 500;
+const moneys = new Map<number, number>();
+const attendedOn = new Map<number, string>();
+
+const NOTIFICATION_EXPIRE_DAYS = 30;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const toKstDateTime = (time: number) =>
+  new Date(time + 9 * 60 * MINUTE_MS).toISOString().slice(0, 19);
+
+const notifications = new Map<number, (MoaNotification & { expired: boolean })[]>();
+let nextNotificationId = 1;
+const alarmEnabled = new Map<number, boolean>();
+function getNotifications(memberId: number) {
+  let list = notifications.get(memberId);
+  if (!list) {
+    const now = Date.now();
+    const samples: [MoaNotification['type'], string, number, boolean, boolean][] = [
+      ['AUCTION', '밀짚모자 경매에서 낙찰되었습니다!', 5 * MINUTE_MS, false, false],
+      [
+        'TRADE',
+        '짤랑님이 거래를 확정했습니다. 확정하면 거래가 완료됩니다.',
+        40 * MINUTE_MS,
+        false,
+        false,
+      ],
+      [
+        'AUCTION',
+        '선글라스 경매에 더 높은 입찰이 들어와 입찰금 3,000원이 반환되었습니다.',
+        3 * 60 * MINUTE_MS,
+        false,
+        false,
+      ],
+      ['AUCTION', '왕관이(가) 15,000원에 낙찰되었습니다.', 20 * 60 * MINUTE_MS, true, false],
+      ['DEPOSIT', '튼튼 정기 예금이 만기되어 25,000원이 입금되었습니다.', 2 * DAY_MS, true, false],
+      ['TRADE', '찍찍님이 거래를 제안했습니다.', 5 * DAY_MS, true, false],
+      ['TRADE', '멍멍이님과의 거래가 만료되었습니다.', DAY_MS, false, true],
+      ['AUCTION', '리본 경매가 유찰되어 아이템이 반환되었습니다.', 31 * DAY_MS, false, false],
+    ];
+    list = samples.map(([type, content, ago, isRead, expired]) => ({
+      notificationId: nextNotificationId++,
+      type,
+      content,
+      isRead,
+      expired,
+      createdAt: toKstDateTime(now - ago),
+    }));
+    notifications.set(memberId, list);
+  }
+  const expireBefore = toKstDateTime(Date.now() - NOTIFICATION_EXPIRE_DAYS * DAY_MS);
+  return list
+    .filter((n) => !n.expired && n.createdAt >= expireBefore)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.notificationId - a.notificationId);
+}
 // 회원당 Refresh Token 하나만 유지 (재발급·재로그인 시 덮어씀)
 const refreshTokens = new Map<number, { token: string; nickname: string }>();
 let refreshSeq = 0;
 // 이 값을 액세스 토큰으로 보내면 만료 응답 (자동 재발급 테스트용)
 const EXPIRED_ACCESS_TOKEN = 'expired';
+// 이 닉네임으로 가입한 회원은 탈퇴 시 409 응답 (진행 중인 경매·거래가 있는 경우 테스트용)
+const WITHDRAWAL_BLOCKED_NICKNAME = 'busy';
 
 let messageSeq = 0;
 
@@ -214,7 +285,7 @@ function handleChat(client: Client, body: string) {
   broadcastPlaza({
     type: 'chat_message',
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     text: trimmed.replace(/바보/g, (word) => '*'.repeat(word.length)), // 금지어 마스킹 흉내
     ts: now,
   });
@@ -234,7 +305,7 @@ function joinPlaza(client: Client) {
 
   const me: PlazaParticipant = {
     memberId: client.memberId,
-    nickname: client.nickname,
+    nickname: currentNickname(client.nickname, client.memberId),
     equippedItem: null,
     x: PLAZA_WIDTH / 2,
     y: PLAZA_HEIGHT / 2,
@@ -423,12 +494,21 @@ setInterval(() => {
   });
 }, 8000);
 
+function currentNickname(token: string, memberId: number) {
+  return nicknames.get(memberId) ?? token;
+}
+
 // 대소문자만 다른 닉네임도 중복, 만료 테스트용 토큰 값은 닉네임으로 사용 불가
-function isNicknameTaken(nickname: string) {
+function isNicknameTaken(nickname: string, exceptMemberId?: number) {
   const target = nickname.toLowerCase();
   return (
     target === EXPIRED_ACCESS_TOKEN ||
-    [...memberIds.keys()].some((name) => name.toLowerCase() === target) ||
+    [...memberIds].some(
+      ([token, memberId]) =>
+        memberId !== exceptMemberId &&
+        (token.toLowerCase() === target ||
+          currentNickname(token, memberId).toLowerCase() === target),
+    ) ||
     bots.some((bot) => bot.nickname.toLowerCase() === target)
   );
 }
@@ -496,6 +576,47 @@ const server = http.createServer((req, res) => {
     return sendJson(200, { success: true, data: null, message: '로그아웃 요청이 성공했습니다.' });
   }
 
+  if (req.method === 'DELETE' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId === undefined) {
+      return sendJson(404, {
+        success: false,
+        errorCode: 'MEMBER_NOT_FOUND',
+        data: null,
+        message: '존재하지 않는 회원입니다.',
+      });
+    }
+    if (token === WITHDRAWAL_BLOCKED_NICKNAME) {
+      return sendJson(409, {
+        success: false,
+        errorCode: 'WITHDRAWAL_NOT_ALLOWED',
+        data: null,
+        message: '진행 중인 경매 또는 거래가 있어 탈퇴할 수 없습니다.',
+      });
+    }
+    memberIds.delete(token);
+    profiles.delete(memberId);
+    nicknames.delete(memberId);
+    moneys.delete(memberId);
+    attendedOn.delete(memberId);
+    notifications.delete(memberId);
+    alarmEnabled.delete(memberId);
+    refreshTokens.delete(memberId);
+    for (const [loginId, account] of accounts) {
+      if (account.memberId === memberId) accounts.delete(loginId);
+    }
+    for (const [socialId, member] of socialMembers) {
+      if (member.memberId === memberId) socialMembers.delete(socialId);
+    }
+    res.setHeader(
+      'Set-Cookie',
+      'refreshToken=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    );
+    return sendJson(200, { success: true, data: null, message: '회원 탈퇴 요청이 성공했습니다.' });
+  }
+
   if (req.method === 'GET' && req.url === '/api/plaza/participants') {
     if (authenticate() === null) return;
     const list = [...participants.values()];
@@ -511,7 +632,122 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  const findMember = (token: string): number | null => {
+    const memberId = memberIds.get(token);
+    if (memberId !== undefined) return memberId;
+    sendJson(404, {
+      success: false,
+      errorCode: 'MEMBER_NOT_FOUND',
+      data: null,
+      message: '존재하지 않는 회원입니다.',
+    });
+    return null;
+  };
+
+  const getMyInfo = (token: string, memberId: number): MyInfoResponse => {
+    const nickname = currentNickname(token, memberId);
+    const { name, age } = profiles.get(memberId) ?? { name: nickname, age: 10 };
+    const equippedItem = participants.get(memberId)?.equippedItem;
+    return {
+      memberId,
+      name,
+      nickname,
+      age,
+      equippedItemList: equippedItem
+        ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
+        : [],
+    };
+  };
+
+  if (req.method === 'POST' && req.url === '/api/attendance') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (attendedOn.get(memberId) === today) {
+      return sendJson(409, {
+        success: false,
+        errorCode: 'ALREADY_ATTENDED',
+        data: null,
+        message: '이미 오늘의 보상을 받았습니다.',
+      });
+    }
+    attendedOn.set(memberId, today);
+    const balance = (moneys.get(memberId) ?? INITIAL_MONEY) + ATTENDANCE_REWARD;
+    moneys.set(memberId, balance);
+    return sendJson(200, {
+      success: true,
+      data: { memberId, balance } satisfies AttendanceResponse,
+      message: '출석 보상 지급 성공.',
+    });
+  }
+
+  if (req.method === 'GET' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    return sendJson(200, {
+      success: true,
+      data: getMyInfo(token, memberId),
+      message: '내 정보 조회 요청이 성공했습니다.',
+    });
+  }
+
+  if (req.method === 'GET' && req.url === '/api/members/me/money') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = memberIds.get(token);
+    if (memberId === undefined) {
+      return sendJson(404, {
+        success: false,
+        errorCode: 'MEMBER_NOT_FOUND',
+        data: null,
+        message: '존재하지 않는 회원입니다.',
+      });
+    }
+    return sendJson(200, {
+      success: true,
+      data: { memberId, money: moneys.get(memberId) ?? INITIAL_MONEY } satisfies MyMoneyResponse,
+      message: '소유 금액 조회 요청이 성공했습니다.',
+    });
+  }
+
   const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === 'GET' && pathname === '/api/notifications') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    const read = searchParams.get('read');
+    if (read !== null && read !== 'true' && read !== 'false') {
+      return sendJson(400, {
+        success: false,
+        errorCode: 'BAD_REQUEST',
+        data: null,
+        message: '잘못된 요청입니다.',
+      });
+    }
+    const active = getNotifications(memberId);
+    return sendJson(200, {
+      success: true,
+      data: {
+        unreadCount: active.filter((n) => !n.isRead).length,
+        notifications: active
+          .filter((n) => read === null || n.isRead === (read === 'true'))
+          .map(({ notificationId, type, content, isRead, createdAt }) => ({
+            notificationId,
+            type,
+            content,
+            isRead,
+            createdAt,
+          })),
+      } satisfies NotificationListResponse,
+      message: '내 알림 목록 조회 요청이 성공했습니다.',
+    });
+  }
+
   if (req.method === 'GET' && pathname === '/api/members/nickname-check') {
     const nickname = searchParams.get('nickname') ?? '';
     if (nickname.trim() === '' || nickname.length > 10) {
@@ -530,6 +766,10 @@ const server = http.createServer((req, res) => {
   }
 
   const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+  const saveProfile = (memberId: number, name: unknown, age: unknown) => {
+    if (isText(name) && isInt(age)) profiles.set(memberId, { name, age });
+  };
 
   const readJson = <T>(handle: (body: { [K in keyof T]?: unknown }) => void) => {
     let raw = '';
@@ -552,6 +792,85 @@ const server = http.createServer((req, res) => {
       handle(body);
     });
   };
+
+  if (req.method === 'PATCH' && req.url === '/api/members/me') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    return readJson<UpdateMyInfoRequest>(({ nickname, age }) => {
+      if ((nickname ?? null) === null && (age ?? null) === null) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: '잘못된 요청입니다.',
+        });
+      }
+      const errors = [
+        nickname != null &&
+          (typeof nickname !== 'string' || nickname.trim() === '' || nickname.length > 10) &&
+          'nickname: 닉네임은 1~10자여야 합니다.',
+        age != null && (!isInt(age) || age < 1) && 'age: 나이는 1 이상이어야 합니다.',
+      ].filter(Boolean);
+      if (errors.length > 0) {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: errors.join(', '),
+        });
+      }
+      if (typeof nickname === 'string' && isNicknameTaken(nickname, memberId)) {
+        return sendJson(409, {
+          success: false,
+          errorCode: 'DUPLICATE_NICKNAME',
+          data: null,
+          message: '이미 사용 중인 닉네임입니다.',
+        });
+      }
+      if (typeof nickname === 'string') {
+        nicknames.set(memberId, nickname);
+        const participant = participants.get(memberId);
+        if (participant) {
+          participant.nickname = nickname;
+          broadcastPlaza({ type: 'user_joined', ...participant, ts: Date.now() });
+        }
+      }
+      if (isInt(age)) {
+        const profile = profiles.get(memberId) ?? { name: currentNickname(token, memberId), age };
+        profiles.set(memberId, { ...profile, age });
+      }
+      sendJson(200, {
+        success: true,
+        data: getMyInfo(token, memberId),
+        message: '내 정보 수정 요청이 성공했습니다.',
+      });
+    });
+  }
+
+  if (req.method === 'PUT' && req.url === '/api/notifications') {
+    const token = authenticate();
+    if (token === null) return;
+    const memberId = findMember(token);
+    if (memberId === null) return;
+    return readJson<{ enabled: boolean }>(({ enabled }) => {
+      if (typeof enabled !== 'boolean') {
+        return sendJson(400, {
+          success: false,
+          errorCode: 'BAD_REQUEST',
+          data: null,
+          message: 'enabled 값이 필요합니다.',
+        });
+      }
+      alarmEnabled.set(memberId, enabled);
+      sendJson(200, {
+        success: true,
+        data: { memberId, enabled } satisfies NotificationSettingResponse,
+        message: '알림 설정 변경에 성공했습니다.',
+      });
+    });
+  }
 
   const sendAuthToken = (
     status: number,
@@ -690,7 +1009,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && req.url === '/api/auth/social/signup') {
-    return readJson<SocialSignupRequest>(({ registerToken, nickname }) => {
+    return readJson<SocialSignupRequest>(({ registerToken, nickname, name, age }) => {
       if (!isText(registerToken) || !isText(nickname)) {
         return sendJson(400, {
           success: false,
@@ -728,13 +1047,14 @@ const server = http.createServer((req, res) => {
       }
       const memberId = nextMemberId++;
       memberIds.set(nickname, memberId);
+      saveProfile(memberId, name, age);
       socialMembers.set(socialId, { memberId, nickname });
       sendAuthToken(201, memberId, nickname, '소셜 회원가입 요청이 성공했습니다.');
     });
   }
 
   if (req.method === 'POST' && req.url === '/api/auth/signup') {
-    return readJson<SignupRequest>(({ loginId, password = '', nickname }) => {
+    return readJson<SignupRequest>(({ loginId, password = '', nickname, name, age }) => {
       if (!isText(loginId) || !isText(nickname) || typeof password !== 'string') {
         return sendJson(400, {
           success: false,
@@ -766,6 +1086,7 @@ const server = http.createServer((req, res) => {
 
       const memberId = nextMemberId++;
       memberIds.set(nickname, memberId);
+      saveProfile(memberId, name, age);
       accounts.set(loginId.toLowerCase(), { password, memberId, nickname });
       sendAuthToken(201, memberId, nickname, '회원가입 요청이 성공했습니다.');
     });
