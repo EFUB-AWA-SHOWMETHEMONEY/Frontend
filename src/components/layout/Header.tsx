@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import NotificationPanel from './NotificationPanel';
 import ProfilePanel from './ProfilePanel';
 import CharacterAvatar from '@/components/common/CharacterAvatar';
@@ -18,11 +19,22 @@ export interface HeaderProps {
 export default function Header({ nickname, balance }: HeaderProps) {
   const zoom = useHeaderScale();
   const { species, item } = useMyCharacter();
-  const unreadCount = useNotifications().data?.unreadCount ?? 0;
+  const notifications = useNotifications();
+  const unreadCount = notifications.data?.unreadCount ?? 0;
+  const pathname = usePathname();
+  const lastPathname = useRef(pathname);
   const [openPanel, setOpenPanel] = useState<HeaderPanelKey | null>(null);
   const closePanel = useCallback(() => setOpenPanel(null), []);
   const togglePanel = (panel: HeaderPanelKey) =>
     setOpenPanel((current) => (current === panel ? null : panel));
+
+  // 알림은 다른 화면으로 이동할 때마다 다시 불러옴
+  const { refetch: refetchNotifications } = notifications;
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    void refetchNotifications();
+  }, [pathname, refetchNotifications]);
 
   useEffect(() => {
     if (!openPanel) return;
