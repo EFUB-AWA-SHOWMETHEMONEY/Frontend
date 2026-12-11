@@ -14,6 +14,7 @@ const RESEND_UNTIL_IDENTIFIED_MS = 500;
 const SNAPSHOT_RETRY_BASE_MS = 1000;
 const SNAPSHOT_RETRY_MAX_MS = 10000;
 const RESYNC_COOLDOWN_MS = 3000;
+const PERIODIC_RESYNC_MS = 30000;
 const BUFFER_LIMIT = 1000;
 
 export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>) {
@@ -128,6 +129,10 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
     });
 
     syncSnapshot();
+    // 퇴장 누락처럼 이벤트로 감지할 수 없는 불일치를 주기적으로 바로잡음
+    const resyncTimer = window.setInterval(() => {
+      if (synced) requestResync();
+    }, PERIODIC_RESYNC_MS);
 
     const sendPosition = () => {
       const x = Math.round(positionRef.current.x);
@@ -149,6 +154,7 @@ export function usePlazaSocket(positionRef: RefObject<{ x: number; y: number }>)
 
     return () => {
       window.clearInterval(timer);
+      window.clearInterval(resyncTimer);
       window.clearTimeout(syncTimer);
       abort.abort();
       store.reset();
