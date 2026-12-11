@@ -21,7 +21,7 @@ export interface HeaderProps {
 export default function Header({ nickname, balance, onRetryBalance }: HeaderProps) {
   const zoom = useHeaderScale();
   const balanceText = balance === undefined ? '-' : balance.toLocaleString('ko-KR');
-  const { species, item } = useMyCharacter();
+  const { species } = useMyCharacter();
   const notifications = useNotifications();
   const notificationEnabled = useNotificationEnabled();
   const unreadCount = notificationEnabled ? (notifications.data?.unreadCount ?? 0) : 0;
@@ -64,7 +64,7 @@ export default function Header({ nickname, balance, onRetryBalance }: HeaderProp
           onClick={() => togglePanel('profile')}
           className="flex min-w-0 cursor-pointer items-center gap-3 justify-self-start text-[28px]"
         >
-          <CharacterAvatar species={species} item={item} />
+          <CharacterAvatar species={species} />
           <span className="truncate" title={nickname}>
             {nickname}
           </span>
