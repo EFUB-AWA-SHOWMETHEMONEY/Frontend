@@ -9,6 +9,7 @@ interface PlazaState {
   setParticipants: (list: PlazaParticipant[]) => void;
   setMyMemberId: (memberId: number) => void;
   applyEvent: (event: PlazaEvent) => void;
+  resetParticipants: () => void;
   reset: () => void;
 }
 
@@ -53,5 +54,6 @@ export const plazaStore = createStore<PlazaState>()((set) => ({
           return state;
       }
     }),
+  resetParticipants: () => set({ participants: {}, myMemberId: null }),
   reset: () => set({ participants: {}, myMemberId: null, messages: [] }),
 }));
