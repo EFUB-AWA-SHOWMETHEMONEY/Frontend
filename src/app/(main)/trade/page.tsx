@@ -1,3 +1,5 @@
+import TradeMain from '@/components/trade/TradeMain';
+
 export default function TradePage() {
-  return <div>거래장</div>;
+  return <TradeMain />;
 }
