@@ -24,7 +24,7 @@ const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || (IS_DEV ? 'ws://localho
 // 다시 연결해도 해결되지 않는 인증 에러라 로그인부터 다시 하도록 안내
 const RELOGIN_ERROR_CODES: SocketErrorCode[] = [
   'INVALID_STOMP_AUTH_HEADER',
-  'INVALID_AUTH_TOKEN',
+  'INVALID_ACCESS_TOKEN',
   'MEMBER_NOT_FOUND',
 ];
 
@@ -72,7 +72,7 @@ export default function StompProvider({ children }: StompProviderProps) {
         // 같은 토큰으로 재연결해도 다시 거절되므로 모든 인증 오류에서 재연결 중단
         void stompClient.deactivate();
 
-        if (error?.errorCode === 'EXPIRED_AUTH_TOKEN') {
+        if (error?.errorCode === 'EXPIRED_ACCESS_TOKEN') {
           if (reissuedSinceConnect.current) return;
           reissuedSinceConnect.current = true;
           reissueAccessToken().catch((e: unknown) => console.error('[STOMP] 토큰 재발급 실패:', e));

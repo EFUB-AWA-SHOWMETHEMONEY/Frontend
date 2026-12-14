@@ -10,6 +10,7 @@ export interface MemberProfile {
 
 export interface MyEquippedItem {
   itemId: number;
+  itemCode: string;
   imageUrl: string | null;
 }
 
@@ -25,5 +26,6 @@ export interface MyMoneyResponse {
 
 export interface MyInfoResponse extends MemberProfile {
   memberId: number;
+  alarm: boolean;
   equippedItemList: MyEquippedItem[];
 }

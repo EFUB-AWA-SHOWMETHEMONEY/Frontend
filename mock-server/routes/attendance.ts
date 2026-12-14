@@ -15,7 +15,7 @@ export const attendanceRoutes: Route[] = [
       const { memberId } = me;
       const today = toKstDateTime(Date.now()).slice(0, 10);
       if (attendedOn.get(memberId) === today) {
-        return ctx.fail(409, 'ALREADY_ATTENDED', '이미 오늘의 보상을 받았습니다.');
+        return ctx.fail(409, 'ALREADY_RECEIVED_REWARD', '이미 오늘의 보상을 받았습니다.');
       }
       attendedOn.set(memberId, today);
       const balance = (moneys.get(memberId) ?? INITIAL_MONEY) + ATTENDANCE_REWARD;

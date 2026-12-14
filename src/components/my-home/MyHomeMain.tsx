@@ -98,35 +98,36 @@ export default function MyHomeMain() {
   const listStatus = getListStatus(inventory, search, keyword);
   const { save, retrySync, syncFailed } = useSaveEquipment();
 
-  // 한 번에 하나만 착용: 고른 아이템 외에 장착된 건 모두 해제
   const handleSave = () => {
     if (wornId !== null && !ownedItems.some((item) => item.inventoryId === wornId)) {
       setToast({ id: Date.now(), message: '보유하지 않은 아이템이에요' });
       return;
     }
-    const unequipIds = ownedItems
-      .filter((item) => item.isEquipped && item.inventoryId !== wornId)
-      .map((item) => item.inventoryId);
+    const change =
+      wornId === equippedId
+        ? null
+        : wornId !== null
+          ? { inventoryId: wornId, isEquipped: true }
+          : equippedId !== null
+            ? { inventoryId: equippedId, isEquipped: false }
+            : null;
     const savedDraftId = draftId;
-    save.mutate(
-      { unequipIds, equipId: wornId !== equippedId ? wornId : null },
-      {
-        onSuccess: ({ synced }) => {
-          if (!synced) {
-            setToast({ id: Date.now(), message: '저장했지만 착용 상태를 불러오지 못했어요' });
-            return;
-          }
-          // 저장하는 동안 다른 아이템을 골랐다면 그 선택은 유지
-          setDraftId((current) => (current === savedDraftId ? undefined : current));
-          setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
-        },
-        onError: (error) => {
-          const message =
-            error instanceof ApiError ? error.message : '착용 아이템을 저장하지 못했어요';
-          setToast({ id: Date.now(), message });
-        },
+    save.mutate(change, {
+      onSuccess: ({ synced }) => {
+        if (!synced) {
+          setToast({ id: Date.now(), message: '저장했지만 착용 상태를 불러오지 못했어요' });
+          return;
+        }
+        // 저장하는 동안 다른 아이템을 골랐다면 그 선택은 유지
+        setDraftId((current) => (current === savedDraftId ? undefined : current));
+        setToast({ id: Date.now(), message: '착용 아이템을 저장했어요' });
       },
-    );
+      onError: (error) => {
+        const message =
+          error instanceof ApiError ? error.message : '착용 아이템을 저장하지 못했어요';
+        setToast({ id: Date.now(), message });
+      },
+    });
   };
   const handleRetrySync = () => {
     retrySync.mutate(undefined, {

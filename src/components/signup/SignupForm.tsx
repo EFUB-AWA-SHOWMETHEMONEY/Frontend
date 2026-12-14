@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -23,7 +23,7 @@ import {
 } from '@/hooks/useNicknameCheck';
 import { authStore } from '@/stores/authStore';
 import type { SignupRequest, SocialSignupRequest } from '@/types/auth';
-import { clearRegisterToken, getRegisterToken, setLoginNotice } from '@/utils/socialAuth';
+import { setLoginNotice } from '@/utils/socialAuth';
 
 type SignupType = 'local' | 'social';
 
@@ -42,7 +42,7 @@ const FIELD_ERROR_CODES = ['DUPLICATE_LOGIN_ID', 'DUPLICATE_NICKNAME'];
 const RESTART_SOCIAL_LOGIN_CODES = ['INVALID_REGISTER_TOKEN', 'ALREADY_REGISTERED'];
 
 const requestSignup = (request: SignupRequest | SocialSignupRequest) =>
-  'registerToken' in request ? socialSignup(request) : signup(request);
+  'loginId' in request ? signup(request) : socialSignup(request);
 
 export default function SignupForm({ type }: SignupFormProps) {
   const isLocal = type === 'local';
@@ -60,21 +60,15 @@ export default function SignupForm({ type }: SignupFormProps) {
   const trimmedNickname = nickname.trim();
   const nicknameCheck = useNicknameCheck(trimmedNickname);
 
-  useEffect(() => {
-    if (!isLocal && !getRegisterToken()) router.replace('/login');
-  }, [isLocal, router]);
-
   const signupMutation = useMutation({
     mutationFn: requestSignup,
     onSuccess: ({ accessToken, expiresIn }) => {
-      clearRegisterToken();
       authStore.getState().startSession(accessToken, expiresIn);
       router.replace('/');
     },
     onError: (error, request) => {
       if (!(error instanceof ApiError)) return;
       if (RESTART_SOCIAL_LOGIN_CODES.includes(error.errorCode)) {
-        clearRegisterToken();
         setLoginNotice(error.message);
         router.replace('/login');
         return;
@@ -120,11 +114,7 @@ export default function SignupForm({ type }: SignupFormProps) {
     e.preventDefault();
     if (!canSubmit) return;
     const profile = { nickname: trimmedNickname, age: Number(age), name: name.trim() };
-    signupMutation.mutate(
-      isLocal
-        ? { ...profile, loginId, password }
-        : { ...profile, registerToken: getRegisterToken() ?? '' },
-    );
+    signupMutation.mutate(isLocal ? { ...profile, loginId, password } : profile);
   };
 
   return (

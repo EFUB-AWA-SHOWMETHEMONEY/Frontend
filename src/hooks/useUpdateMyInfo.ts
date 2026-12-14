@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client';
 import { updateMyInfo } from '@/api/member';
 import { MY_INFO_QUERY_KEY } from '@/hooks/useMyInfo';
 import { authStore } from '@/stores/authStore';
+import type { MyInfoResponse } from '@/types/member';
 
 export function useUpdateMyInfo() {
   const queryClient = useQueryClient();
@@ -12,7 +13,10 @@ export function useUpdateMyInfo() {
     onMutate: () => ({ sessionId: authStore.getState().sessionId }),
     onSuccess: (data, _variables, context) => {
       if (context.sessionId !== authStore.getState().sessionId) return;
-      queryClient.setQueryData(MY_INFO_QUERY_KEY, data);
+      queryClient.setQueryData<MyInfoResponse>(MY_INFO_QUERY_KEY, (current) => ({
+        ...current,
+        ...data,
+      }));
     },
   });
 }

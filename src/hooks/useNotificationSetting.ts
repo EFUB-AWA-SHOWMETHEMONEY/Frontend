@@ -1,43 +1,45 @@
-import { useIsMutating, useMutation } from '@tanstack/react-query';
-import { useStore } from 'zustand';
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateNotificationSetting } from '@/api/notification';
-import { useMyInfo } from '@/hooks/useMyInfo';
-import { notificationStore } from '@/stores/notificationStore';
+import { MY_INFO_QUERY_KEY, useMyInfo } from '@/hooks/useMyInfo';
+import type { MyInfoResponse } from '@/types/member';
 
 const NOTIFICATION_SETTING_MUTATION_KEY = ['notification-setting'] as const;
 
 export function useNotificationEnabled() {
-  const memberId = useMyInfo().data?.memberId;
-  return useStore(notificationStore, (state) =>
-    memberId === undefined ? false : (state.enabledByMember[memberId] ?? true),
-  );
+  return useMyInfo().data?.alarm ?? false;
 }
 
 export function useNotificationSetting() {
-  const memberId = useMyInfo().data?.memberId;
+  const queryClient = useQueryClient();
+  const hasMyInfo = useMyInfo().data !== undefined;
   const isPending = useIsMutating({ mutationKey: NOTIFICATION_SETTING_MUTATION_KEY }) > 0;
+
+  const setAlarm = (alarm: boolean) =>
+    queryClient.setQueryData<MyInfoResponse>(MY_INFO_QUERY_KEY, (current) =>
+      current ? { ...current, alarm } : current,
+    );
+
   const mutation = useMutation({
     mutationKey: NOTIFICATION_SETTING_MUTATION_KEY,
-    mutationFn: ({ enabled }: { memberId: number; enabled: boolean }) =>
-      updateNotificationSetting(enabled),
-    onMutate: ({ memberId, enabled }) => {
-      const previous = notificationStore.getState().enabledByMember[memberId] ?? true;
-      notificationStore.getState().setEnabled(memberId, enabled);
+    mutationFn: updateNotificationSetting,
+    onMutate: async (enabled) => {
+      await queryClient.cancelQueries({ queryKey: MY_INFO_QUERY_KEY, exact: true });
+      const previous = queryClient.getQueryData<MyInfoResponse>(MY_INFO_QUERY_KEY)?.alarm;
+      setAlarm(enabled);
       return { previous };
     },
-    onSuccess: ({ memberId, enabled }) =>
-      notificationStore.getState().setEnabled(memberId, enabled),
-    onError: (_error, { memberId }, context) => {
-      if (context) notificationStore.getState().setEnabled(memberId, context.previous);
+    onSuccess: ({ enabled }) => setAlarm(enabled),
+    onError: (_error, _enabled, context) => {
+      if (context?.previous !== undefined) setAlarm(context.previous);
     },
   });
 
   return {
-    isPending: isPending || memberId === undefined,
+    isPending: isPending || !hasMyInfo,
     isError: mutation.isError,
     toggle: (enabled: boolean) => {
-      if (memberId === undefined || isPending) return;
-      mutation.mutate({ memberId, enabled });
+      if (!hasMyInfo || isPending) return;
+      mutation.mutate(enabled);
     },
   };
 }

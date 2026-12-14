@@ -3,7 +3,6 @@ import type {
   LoginRequest,
   ReissueResponse,
   SignupRequest,
-  SocialLoginRequest,
   SocialSignupRequest,
 } from '../../src/types/auth';
 import { clearRefreshCookie, type Ctx, type Route } from '../http';
@@ -19,14 +18,31 @@ import {
 import { isInt, isText } from '../utils';
 
 const REGISTER_TOKEN_PREFIX = 'register:';
+// 목업: 카카오를 거치지 않고 항상 같은 카카오 계정으로 로그인한 것으로 처리
+const MOCK_SOCIAL_ID = 'mock-kakao';
+const FRONT_URL = process.env.FRONT_URL || 'http://localhost:3000';
 let refreshSeq = 0;
+
+function readCookie(ctx: Ctx, name: string) {
+  return ctx.req.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))?.[1];
+}
+
+function appendCookie(ctx: Ctx, cookie: string) {
+  const current = ctx.res.getHeader('Set-Cookie');
+  const cookies = Array.isArray(current) ? current : current ? [String(current)] : [];
+  ctx.res.setHeader('Set-Cookie', [...cookies, cookie]);
+}
+
+function redirect(ctx: Ctx, path: string) {
+  ctx.res.writeHead(302, { Location: `${FRONT_URL}${path}` }).end();
+}
 
 // 목업: 액세스 토큰 = 닉네임 (STOMP CONNECT에서 닉네임으로 사용)
 function issueTokens(ctx: Ctx, memberId: number, nickname: string): ReissueResponse {
   const refreshToken = `refresh-${memberId}-${++refreshSeq}`;
   refreshTokens.set(memberId, { token: refreshToken, nickname });
-  ctx.res.setHeader(
-    'Set-Cookie',
+  appendCookie(
+    ctx,
     `refreshToken=${refreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=1209600`,
   );
   const expiresIn = 3600;
@@ -81,7 +97,7 @@ export const authRoutes: Route[] = [
     method: 'POST',
     path: '/api/auth/reissue',
     handle: (ctx) => {
-      const refreshToken = ctx.req.headers.cookie?.match(/(?:^|;\s*)refreshToken=([^;]+)/)?.[1];
+      const refreshToken = readCookie(ctx, 'refreshToken');
       if (!refreshToken) {
         return ctx.fail(401, 'REFRESH_TOKEN_REQUIRED', 'Refresh Token이 필요합니다.');
       }
@@ -112,53 +128,32 @@ export const authRoutes: Route[] = [
       }),
   },
   {
-    method: 'POST',
-    path: '/api/auth/social/login',
-    handle: (ctx) =>
-      ctx.readJson<SocialLoginRequest>(({ provider, authorizationCode }) => {
-        if (!isText(provider) || !isText(authorizationCode)) {
-          return ctx.badRequest(
-            !isText(provider)
-              ? 'provider: 소셜 로그인 구분은 필수입니다.'
-              : 'authorizationCode: 인가코드는 필수입니다.',
-          );
-        }
-        if (provider !== 'KAKAO') {
-          return ctx.fail(400, 'UNSUPPORTED_PROVIDER', '지원하지 않는 소셜 로그인입니다.');
-        }
-        if (authorizationCode === 'invalid') {
-          return ctx.fail(401, 'INVALID_AUTHORIZATION_CODE', '유효하지 않은 인가코드입니다.');
-        }
-        const member = socialMembers.get(authorizationCode);
-        if (member) {
-          return sendAuthToken(
-            ctx,
-            200,
-            member.memberId,
-            member.nickname,
-            '소셜 로그인 요청이 성공했습니다.',
-            { isNewUser: false },
-          );
-        }
-        ctx.ok(
-          { isNewUser: true, registerToken: `${REGISTER_TOKEN_PREFIX}${authorizationCode}` },
-          '소셜 로그인 요청이 성공했습니다.',
-        );
-      }),
+    method: 'GET',
+    path: '/oauth2/authorization/kakao',
+    handle: (ctx) => {
+      // 목업: ?error=코드 로 실패 리다이렉트 테스트
+      const error = ctx.searchParams.get('error');
+      if (error) return redirect(ctx, `/login?error=${encodeURIComponent(error)}`);
+      const member = socialMembers.get(MOCK_SOCIAL_ID);
+      if (member) {
+        issueTokens(ctx, member.memberId, member.nickname);
+        return redirect(ctx, '/auth/callback');
+      }
+      appendCookie(
+        ctx,
+        `registerToken=${REGISTER_TOKEN_PREFIX}${MOCK_SOCIAL_ID}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`,
+      );
+      redirect(ctx, '/signup/social');
+    },
   },
   {
     method: 'POST',
     path: '/api/auth/social/signup',
     handle: (ctx) =>
-      ctx.readJson<SocialSignupRequest>(({ registerToken, nickname, name, age }) => {
-        if (!isText(registerToken) || !isText(nickname)) {
-          return ctx.badRequest(
-            !isText(registerToken)
-              ? 'registerToken: 가입 토큰은 필수입니다.'
-              : 'nickname: 닉네임은 필수입니다.',
-          );
-        }
-        if (!registerToken.startsWith(REGISTER_TOKEN_PREFIX)) {
+      ctx.readJson<SocialSignupRequest>(({ nickname, name, age }) => {
+        if (!isText(nickname)) return ctx.badRequest('nickname: 닉네임은 필수입니다.');
+        const registerToken = readCookie(ctx, 'registerToken');
+        if (!registerToken?.startsWith(REGISTER_TOKEN_PREFIX)) {
           return ctx.fail(401, 'INVALID_REGISTER_TOKEN', '유효하지 않거나 만료된 가입 토큰입니다.');
         }
         const socialId = registerToken.slice(REGISTER_TOKEN_PREFIX.length);
@@ -170,6 +165,7 @@ export const authRoutes: Route[] = [
         }
         const memberId = registerMember(nickname, name, age);
         socialMembers.set(socialId, { memberId, nickname });
+        appendCookie(ctx, 'registerToken=; Path=/; HttpOnly; Max-Age=0');
         sendAuthToken(ctx, 201, memberId, nickname, '소셜 회원가입 요청이 성공했습니다.');
       }),
   },
