@@ -150,6 +150,9 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
   const [messages, setMessages] = useState<TradeChatMessage[]>(TRADE_CHAT_MESSAGES);
   const locked = myConfirmed || partnerConfirmed;
   const partnerReady = partnerOffer !== null;
+  const partnerOfferComplete = partnerOffer !== null && isOfferComplete(partnerOffer);
+  const myOfferValid =
+    isOfferComplete(myOffer) && balance !== undefined && (myOffer.coin ?? 0) <= balance;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPartnerOffer(partner.offer), TRADE_TIMING.offer);
@@ -157,11 +160,11 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
   }, [partner]);
 
   useEffect(() => {
-    if (!partnerReady || partnerConfirmed || (!myConfirmed && !isOfferComplete(myOffer))) return;
+    if (!partnerReady || partnerConfirmed || (!myConfirmed && !myOfferValid)) return;
     const delay = myConfirmed ? TRADE_TIMING.response : TRADE_TIMING.confirm;
     const timer = window.setTimeout(() => setPartnerConfirmed(true), delay);
     return () => window.clearTimeout(timer);
-  }, [partnerReady, partnerConfirmed, myConfirmed, myOffer]);
+  }, [partnerReady, partnerConfirmed, myConfirmed, myOfferValid, myOffer]);
 
   useEffect(() => {
     if (!partnerConfirmed || partner.scenario !== 'cancel') return;
@@ -270,7 +273,7 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
         </Button>
         <Button
           className="h-[66px]! w-[280px]! text-[28px]!"
-          disabled={myConfirmed || !isOfferComplete(myOffer)}
+          disabled={myConfirmed || !myOfferValid || !partnerOfferComplete}
           onClick={() => setMyConfirmed(true)}
         >
           거래 확인

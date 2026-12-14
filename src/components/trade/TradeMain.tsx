@@ -78,6 +78,7 @@ export default function TradeMain() {
         confirmLabel: '수락',
         onConfirm: () => {
           tradeStore.setState({ incoming: null });
+          if (incoming.expiresAt <= Date.now()) return;
           setTrade({ partner: user, status: 'ACCEPTED' });
         },
       };
