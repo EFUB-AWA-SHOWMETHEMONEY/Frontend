@@ -22,7 +22,10 @@ const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = 
     className:
       "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/my-home-bg.webp')] bg-cover bg-top [image-rendering:pixelated]",
   },
-  '/trade': {},
+  '/trade': {
+    className:
+      "bg-[linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.3)),url('/assets/backgrounds/trade-bg.webp')] bg-cover bg-center [image-rendering:pixelated]",
+  },
 };
 
 export default function MainShell({ children }: { children: ReactNode }) {

@@ -34,6 +34,11 @@ export const LOADING_SCENES = {
     backgroundImage: '/assets/backgrounds/auction-bg.webp',
     fallbackColor: '#292134',
   },
+  trade: {
+    label: '거래장',
+    backgroundImage: '/assets/backgrounds/trade-bg.webp',
+    fallbackColor: '#AEB099',
+  },
 } as const satisfies Record<string, LoadingScene>;
 
 export type LoadingSceneKey = keyof typeof LOADING_SCENES;

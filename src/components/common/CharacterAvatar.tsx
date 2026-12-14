@@ -1,14 +1,20 @@
 import Image from 'next/image';
 import type { Species } from '@/constants/character';
 
-export default function CharacterAvatar({ species }: { species: Species }) {
+export default function CharacterAvatar({
+  species,
+  size = 48,
+}: {
+  species: Species;
+  size?: number;
+}) {
   return (
     <Image
       src={`/assets/profile/${species}.png`}
       alt=""
       aria-hidden
-      width={48}
-      height={48}
+      width={size}
+      height={size}
       className="shrink-0 rounded-full"
     />
   );

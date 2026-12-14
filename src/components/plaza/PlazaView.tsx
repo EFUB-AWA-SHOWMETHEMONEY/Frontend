@@ -18,6 +18,7 @@ import { useAttendanceReward } from '@/hooks/useAttendanceReward';
 import { useMyInfo } from '@/hooks/useMyInfo';
 import { usePlayerMovement } from '@/hooks/usePlayerMovement';
 import { usePlazaSocket } from '@/hooks/usePlazaSocket';
+import { useTradeRequestNotice } from '@/hooks/useTradeRequestNotice';
 import { authStore } from '@/stores/authStore';
 import { plazaStore } from '@/stores/plazaStore';
 import { PLAZA_HEIGHT, PLAZA_WIDTH } from '@/types/socket';
@@ -60,13 +61,14 @@ export default function PlazaView() {
     return () => window.clearTimeout(timer);
   }, [showReward, today]);
 
+  const tradeNotice = useTradeRequestNotice(showWelcome || showReward, TOAST_DURATION_MS);
   const toastMessage = pendingEntranceId
     ? `${BUILDING_LABELS[pendingEntranceId]}은 준비 중이에요`
     : showWelcome
       ? `${nickname}님 안녕하세요. 오늘도 좋은 하루 되세요!`
       : showReward
         ? `출석 보상 ${ATTENDANCE_REWARD.toLocaleString('ko-KR')} 코인을 받았어요!`
-        : null;
+        : tradeNotice;
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden bg-plaza-grass">
