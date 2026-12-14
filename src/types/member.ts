@@ -10,6 +10,7 @@ export interface MemberProfile {
 
 export interface MyEquippedItem {
   itemId: number;
+  itemCode: string;
   imageUrl: string | null;
 }
 

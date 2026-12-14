@@ -14,9 +14,9 @@ const randomPos = () => ({
 });
 
 const BOT_ITEMS = [
-  { itemId: 1, itemImageUrl: '/assets/items/1x/hat-straw.png' },
-  { itemId: 3, itemImageUrl: '/assets/items/1x/glasses-round.png' },
-  { itemId: 5, itemImageUrl: '/assets/items/1x/ribbon-bow.png' },
+  { itemId: 1, itemCode: 'hat-straw', itemImageUrl: '/assets/items/1x/hat-straw.png' },
+  { itemId: 3, itemCode: 'glasses-round', itemImageUrl: '/assets/items/1x/glasses-round.png' },
+  { itemId: 5, itemCode: 'ribbon-bow', itemImageUrl: '/assets/items/1x/ribbon-bow.png' },
 ];
 
 const BOT_LINES = [

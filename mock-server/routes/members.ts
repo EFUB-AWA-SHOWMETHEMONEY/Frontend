@@ -36,7 +36,13 @@ function getMyInfo(token: string, memberId: number): MyInfoResponse {
     age,
     alarm: alarmEnabled.get(memberId) ?? true,
     equippedItemList: equippedItem
-      ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
+      ? [
+          {
+            itemId: equippedItem.itemId,
+            itemCode: equippedItem.itemCode,
+            imageUrl: equippedItem.itemImageUrl,
+          },
+        ]
       : [],
   };
 }

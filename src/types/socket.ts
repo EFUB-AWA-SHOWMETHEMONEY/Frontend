@@ -12,6 +12,7 @@ export const STOMP_DEST = {
 // 착용 아이템 정보
 export interface EquippedItem {
   itemId: number;
+  itemCode: string;
   itemImageUrl: string;
 }
 

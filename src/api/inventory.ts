@@ -9,6 +9,6 @@ export function searchInventory(keyword: string, signal?: AbortSignal): Promise<
   return api.get<InventoryResponse>('/api/inventory/search', { params: { keyword }, signal });
 }
 
-export function toggleEquip(inventoryId: number): Promise<InventoryItem> {
-  return api.patch<InventoryItem>(`/api/inventory/${inventoryId}`);
+export function updateEquip(inventoryId: number, isEquipped: boolean): Promise<InventoryItem> {
+  return api.patch<InventoryItem>(`/api/inventory/${inventoryId}`, { isEquipped });
 }

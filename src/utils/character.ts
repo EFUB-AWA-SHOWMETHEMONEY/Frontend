@@ -2,7 +2,6 @@ import {
   CHARACTER_ITEMS,
   DEFAULT_SPECIES,
   FLIPPED_DIRECTIONS,
-  ITEM_KEY_BY_ID,
   SPECIES,
   SPECIES_SPEC,
   SPRITE_BOB_Y,
@@ -15,8 +14,12 @@ import {
 export const getSpecies = (memberId: number | null): Species =>
   memberId === null ? DEFAULT_SPECIES : SPECIES[memberId % SPECIES.length];
 
-export const getItemKey = (item: { itemId: number } | null | undefined): CharacterItemKey | null =>
-  (item && ITEM_KEY_BY_ID[item.itemId]) ?? null;
+const isCharacterItemKey = (code: string): code is CharacterItemKey =>
+  Object.hasOwn(CHARACTER_ITEMS, code);
+
+export const getItemKey = (
+  item: { itemCode: string } | null | undefined,
+): CharacterItemKey | null => (item && isCharacterItemKey(item.itemCode) ? item.itemCode : null);
 
 // 프레임 좌상단 기준 아이템 위치. 그리지 않는 방향이면 null
 export function getItemPlacement(
