@@ -30,6 +30,6 @@ export function useTradeRequestNotice(blocked: boolean, durationMs: number) {
   }, [visible, durationMs]);
 
   return visible
-    ? `${INCOMING_TRADE_USER.nickname}님이 거래를 요청을 보냈어요. 거래장에서 확인해보세요!`
+    ? `${INCOMING_TRADE_USER.nickname}님이 거래 요청을 보냈어요. 거래장에서 확인해보세요!`
     : null;
 }

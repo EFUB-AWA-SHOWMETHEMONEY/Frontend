@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
-import { TRADE_TIMING, type TradeStatus, type TradeUser } from '@/constants/trade';
+import {
+  TRADE_TIMING,
+  type TradeResult,
+  type TradeStatus,
+  type TradeUser,
+} from '@/constants/trade';
 import { tradeStore } from '@/stores/tradeStore';
 import TradeComplete from './TradeComplete';
 import TradeNoticeDialog, { type TradeNotice } from './TradeNoticeDialog';
-import TradeRoom, { type TradeResult } from './TradeRoom';
+import TradeRoom from './TradeRoom';
 import TradeSearch from './TradeSearch';
 
 interface Trade {
@@ -20,8 +25,19 @@ interface Trade {
 /** 거래 API가 없어서 상대방의 수락, 거절, 확인, 취소, 만료를 더미 시나리오로 흉내 냄 */
 export default function TradeMain() {
   const [trade, setTrade] = useState<Trade | null>(null);
-  const incoming = useStore(tradeStore, (state) => state.incoming);
-  const closeTrade = () => setTrade(null);
+  const storedIncoming = useStore(tradeStore, (state) => state.incoming);
+  // 거래장에 들어오기 전에 이미 만료된 요청은 첫 화면부터 보여주지 않음
+  const [enteredAt] = useState(() => Date.now());
+  const incoming = storedIncoming && storedIncoming.expiresAt > enteredAt ? storedIncoming : null;
+  const closeTrade = useCallback(() => setTrade(null), []);
+  const completeTrade = useCallback(
+    (result: TradeResult) => setTrade((prev) => prev && { ...prev, status: 'SUCCESS', result }),
+    [],
+  );
+  const cancelTrade = useCallback(
+    () => setTrade((prev) => prev && { ...prev, status: 'FAILED', failure: 'canceled' }),
+    [],
+  );
 
   useEffect(() => {
     if (trade?.status !== 'PENDING' || !trade.acknowledged) return;
@@ -42,13 +58,13 @@ export default function TradeMain() {
 
   // 받은 요청도 시간이 지나면 만료되어 사라짐
   useEffect(() => {
-    if (!incoming) return;
+    if (!storedIncoming) return;
     const timer = window.setTimeout(
       () => tradeStore.setState({ incoming: null }),
-      Math.max(0, incoming.expiresAt - Date.now()),
+      Math.max(0, storedIncoming.expiresAt - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [incoming]);
+  }, [storedIncoming]);
 
   const notice = ((): TradeNotice | null => {
     if (!trade) {
@@ -110,8 +126,8 @@ export default function TradeMain() {
           key={trade.partner.id}
           partner={trade.partner}
           onLeave={closeTrade}
-          onComplete={(result) => setTrade({ ...trade, status: 'SUCCESS', result })}
-          onCanceled={() => setTrade({ ...trade, status: 'FAILED', failure: 'canceled' })}
+          onComplete={completeTrade}
+          onCanceled={cancelTrade}
         />
       ) : (
         <TradeSearch

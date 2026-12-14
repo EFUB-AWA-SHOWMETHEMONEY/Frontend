@@ -11,6 +11,7 @@ import {
   TRADE_TIMING,
   type TradeChatMessage,
   type TradeOffer,
+  type TradeResult,
   type TradeUser,
 } from '@/constants/trade';
 import { useMyCharacter } from '@/hooks/useMyCharacter';
@@ -31,12 +32,6 @@ import {
 const EMPTY_OFFER: TradeOffer = { item: null, coin: null };
 const COMPLETE_DELAY_MS = 1000;
 
-export interface TradeResult {
-  partner: TradeUser;
-  sent: TradeOffer;
-  received: TradeOffer;
-}
-
 interface TradeRoomProps {
   partner: TradeUser;
   onLeave: () => void;
@@ -56,6 +51,7 @@ interface OfferCardProps {
     onPickItem: () => void;
     onRemoveItem: () => void;
     onCoinChange: (coin: number | null) => void;
+    coinDisabled: boolean;
   };
 }
 
@@ -117,6 +113,7 @@ function OfferCard({
               aria-label="거래할 코인"
               inputMode="numeric"
               placeholder="-"
+              disabled={editor.coinDisabled}
               value={offer.coin === null ? '' : formatCoin(offer.coin)}
               onChange={(event) => {
                 const digits = event.target.value.replace(/\D/g, '');
@@ -145,14 +142,14 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
   const { species: mySpecies } = useMyCharacter();
   const balance = useMyMoney().data?.money;
   const [myOffer, setMyOffer] = useState<TradeOffer>(EMPTY_OFFER);
-  const [partnerOffer, setPartnerOffer] = useState<TradeOffer>(EMPTY_OFFER);
+  const [partnerOffer, setPartnerOffer] = useState<TradeOffer | null>(null);
   const [myConfirmed, setMyConfirmed] = useState(false);
   const [partnerConfirmed, setPartnerConfirmed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<TradeChatMessage[]>(TRADE_CHAT_MESSAGES);
   const locked = myConfirmed || partnerConfirmed;
-  const partnerReady = partnerOffer !== EMPTY_OFFER;
+  const partnerReady = partnerOffer !== null;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPartnerOffer(partner.offer), TRADE_TIMING.offer);
@@ -175,7 +172,7 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
   useEffect(() => {
     if (!myConfirmed || !partnerConfirmed || partner.scenario === 'cancel') return;
     const timer = window.setTimeout(
-      () => onComplete({ partner, sent: myOffer, received: partnerOffer }),
+      () => onComplete({ partner, sent: myOffer, received: partnerOffer ?? EMPTY_OFFER }),
       COMPLETE_DELAY_MS,
     );
     return () => window.clearTimeout(timer);
@@ -222,10 +219,12 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
                     onPickItem: () => setPickerOpen(true),
                     onRemoveItem: () => setMyOffer({ ...myOffer, item: null }),
                     onCoinChange: (coin) =>
+                      balance !== undefined &&
                       setMyOffer({
                         ...myOffer,
-                        coin: coin === null ? null : Math.min(coin, balance ?? coin),
+                        coin: coin === null ? null : Math.min(coin, balance),
                       }),
+                    coinDisabled: balance === undefined,
                   }
             }
           />
@@ -234,7 +233,7 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
             label="상대방 거래"
             nickname={partner.nickname}
             species={partner.species}
-            offer={partnerOffer}
+            offer={partnerOffer ?? EMPTY_OFFER}
             confirmed={partnerConfirmed}
             otherConfirmed={myConfirmed}
             footer={
@@ -277,7 +276,7 @@ export default function TradeRoom({ partner, onLeave, onCanceled, onComplete }: 
           거래 확인
         </Button>
       </div>
-      {pickerOpen && (
+      {pickerOpen && !locked && (
         <TradeItemPicker
           current={myOffer.item}
           onClose={() => setPickerOpen(false)}

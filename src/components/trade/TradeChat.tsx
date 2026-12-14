@@ -41,7 +41,10 @@ export default function TradeChat({ partnerSpecies, messages, onSend, onClose }:
           <Image src="/assets/ui/close.svg" alt="" width={24} height={24} />
         </button>
       </header>
-      <ol ref={listRef} className="mt-6 mr-2.5 flex min-h-0 flex-1 flex-col overflow-y-auto pr-5 pb-2 pl-10 [scrollbar-gutter:stable] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#d9d2ca] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-cream">
+      <ol
+        ref={listRef}
+        className="mt-6 mr-2.5 flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-y-auto pr-5 pb-2 pl-10 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#d9d2ca] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-cream"
+      >
         {messages.map((message, index) => {
           const previous = messages[index - 1];
           const next = messages[index + 1];

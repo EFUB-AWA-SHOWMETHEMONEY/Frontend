@@ -1,9 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import Button from '@/components/common/Button';
-import type { TradeOffer } from '@/constants/trade';
+import type { TradeOffer, TradeResult } from '@/constants/trade';
 import { CoinField, FieldLabel, formatCoin, ItemField, Pill, TradeArrows } from './TradeFields';
-import type { TradeResult } from './TradeRoom';
 
 function ResultCard({
   title,

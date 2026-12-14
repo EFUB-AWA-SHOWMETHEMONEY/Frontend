@@ -27,6 +27,12 @@ export interface TradeUser {
   offer: TradeOffer;
 }
 
+export interface TradeResult {
+  partner: TradeUser;
+  sent: TradeOffer;
+  received: TradeOffer;
+}
+
 export interface TradeChatMessage {
   id: number;
   mine: boolean;
