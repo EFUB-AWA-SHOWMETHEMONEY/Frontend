@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import Badge from '@/components/common/Badge';
 import { NOTIFICATION_BADGES, NOTIFICATION_LABELS } from '@/constants/notification';
 import { useNotificationEnabled, useNotificationSetting } from '@/hooks/useNotificationSetting';
-import { useLocalNotificationActions, useNotifications } from '@/hooks/useNotifications';
+import { useNotificationActions, useNotifications } from '@/hooks/useNotifications';
 import type { MoaNotification } from '@/types/notification';
 import { formatRelativeTime, toServerIso } from '@/utils/notification';
 import HeaderPanel from './HeaderPanel';
@@ -77,7 +77,7 @@ export default function NotificationPanel({ onClose }: { onClose: () => void }) 
 
 function NotificationCard({ notification, now }: { notification: MoaNotification; now: number }) {
   const { notificationId: id, type, content, createdAt, isRead } = notification;
-  const { markRead, remove } = useLocalNotificationActions();
+  const { markRead, remove } = useNotificationActions();
 
   return (
     <li className="flex shrink-0 flex-col items-end gap-3 rounded-[20px] border-3 border-brown-muted bg-white px-5 py-3 text-xl leading-[25px]">

@@ -1,11 +1,13 @@
 import type {
+  DeleteNotificationResponse,
   MoaNotification,
   NotificationListResponse,
   NotificationSettingResponse,
+  ReadNotificationResponse,
 } from '../../src/types/notification';
-import type { Route } from '../http';
+import type { Ctx, Route } from '../http';
 import { alarmEnabled, isActiveMember, notifications } from '../store';
-import { toKstDateTime } from '../utils';
+import { isInt, toKstDateTime } from '../utils';
 
 const NOTIFICATION_EXPIRE_DAYS = 30;
 const MINUTE_MS = 60 * 1000;
@@ -55,7 +57,63 @@ function getNotifications(memberId: number) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.notificationId - a.notificationId);
 }
 
+const countUnread = (memberId: number) =>
+  getNotifications(memberId).filter((n) => !n.isRead).length;
+
+// 읽음은 목록에 보이는 알림만, 삭제는 만료 여부와 상관없이 행이 있으면 처리
+function findNotification(ctx: Ctx, onlyVisible: boolean) {
+  const me = ctx.authMember();
+  if (!me) return null;
+  const id = Number(ctx.params.notificationId);
+  if (!isInt(id) || id < 1) {
+    ctx.badRequest();
+    return null;
+  }
+  const visible = getNotifications(me.memberId);
+  const candidates = onlyVisible ? visible : (notifications.get(me.memberId) ?? []);
+  const notification = candidates.find((n) => n.notificationId === id);
+  if (!notification) {
+    ctx.fail(404, 'NOTIFICATION_NOT_FOUND', '존재하지 않는 알림입니다.');
+    return null;
+  }
+  return { notification, memberId: me.memberId };
+}
+
 export const notificationRoutes: Route[] = [
+  {
+    method: 'PATCH',
+    path: '/api/notifications/:notificationId/read',
+    handle: (ctx) => {
+      const found = findNotification(ctx, true);
+      if (!found) return;
+      found.notification.isRead = true;
+      ctx.ok(
+        {
+          notificationId: found.notification.notificationId,
+          isRead: true,
+          unreadCount: countUnread(found.memberId),
+        } satisfies ReadNotificationResponse,
+        '알림 읽음 처리에 성공했습니다.',
+      );
+    },
+  },
+  {
+    method: 'PATCH',
+    path: '/api/notifications/:notificationId/delete',
+    handle: (ctx) => {
+      const found = findNotification(ctx, false);
+      if (!found) return;
+      found.notification.expired = true;
+      ctx.ok(
+        {
+          notificationId: found.notification.notificationId,
+          expired: true,
+          unreadCount: countUnread(found.memberId),
+        } satisfies DeleteNotificationResponse,
+        '알림 삭제 처리에 성공했습니다.',
+      );
+    },
+  },
   {
     method: 'GET',
     path: '/api/notifications',
