@@ -39,7 +39,13 @@ export function useSaveEquipment() {
 
   const save = useMutation({
     mutationFn: async (change: EquipmentChange | null) => {
-      if (change) await updateEquip(change.inventoryId, change.isEquipped);
+      try {
+        if (change) await updateEquip(change.inventoryId, change.isEquipped);
+      } catch (error) {
+        // 응답만 실패하고 서버에는 저장됐을 수 있어 다시 불러옴
+        await sync();
+        throw error;
+      }
       return { synced: await sync() };
     },
   });

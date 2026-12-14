@@ -56,6 +56,10 @@ export default function LoginForm() {
 
   useEffect(clearLoginNotice, []);
 
+  useEffect(() => {
+    if (socialError) router.replace('/login');
+  }, [socialError, router]);
+
   const handleKakaoLogin = () => window.location.assign(getKakaoLoginUrl());
 
   return (
