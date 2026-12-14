@@ -98,7 +98,7 @@ export default function PlazaChat() {
       <div className="flex items-start gap-4">
         <ul
           ref={listRef}
-          className="flex max-h-[148px] min-w-0 flex-1 flex-col gap-4 overflow-y-auto"
+          className="flex max-h-[148px] min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/30 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/10"
           aria-live="polite"
         >
           {messages.map((message) => (
