@@ -22,18 +22,8 @@ export interface AuthTokenResponse extends ReissueResponse {
   nickname: string;
 }
 
-export type SocialProvider = 'KAKAO';
-
-export interface SocialLoginRequest {
-  provider: SocialProvider;
-  authorizationCode: string;
-}
-
-export type SocialLoginResponse =
-  ({ isNewUser: false } & AuthTokenResponse) | { isNewUser: true; registerToken: string };
-
+// 가입 토큰은 쿠키로 전달됨
 export interface SocialSignupRequest {
-  registerToken: string;
   nickname: string;
   age: number;
   name: string;
