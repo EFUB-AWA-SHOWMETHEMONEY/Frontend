@@ -1,3 +1,10 @@
+import AuthGuard from '@/components/AuthGuard';
+import SignupForm from '@/components/signup/SignupForm';
+
 export default function SignupPage() {
-  return <div>회원가입</div>;
+  return (
+    <AuthGuard allow="guest">
+      <SignupForm type="local" />
+    </AuthGuard>
+  );
 }
