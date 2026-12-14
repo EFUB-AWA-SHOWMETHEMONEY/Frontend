@@ -59,7 +59,7 @@ export function useAttendanceReward() {
         if (
           isSameSession() &&
           error instanceof ApiError &&
-          error.errorCode === 'ALREADY_ATTENDED'
+          error.errorCode === 'ALREADY_RECEIVED_REWARD'
         ) {
           authStore.getState().markAttended(today);
         }
@@ -69,7 +69,8 @@ export function useAttendanceReward() {
     enabled: attendedOn !== today,
     staleTime: Infinity,
     gcTime: Infinity,
-    retry: false,
+    retry: (failureCount, error) =>
+      error instanceof ApiError && error.errorCode === 'RESOURCE_BUSY' && failureCount < 2,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

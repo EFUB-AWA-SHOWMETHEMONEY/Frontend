@@ -44,7 +44,7 @@ function handleFrame(client: Client, frame: Frame) {
       try {
         client.nickname = decodeURIComponent(token);
       } catch {
-        rejectConnect(client, 'INVALID_AUTH_TOKEN', '유효하지 않은 인증 토큰입니다.');
+        rejectConnect(client, 'INVALID_ACCESS_TOKEN', '유효하지 않은 Access Token입니다.');
         return;
       }
       if (!memberIds.has(client.nickname)) memberIds.set(client.nickname, createMemberId());
