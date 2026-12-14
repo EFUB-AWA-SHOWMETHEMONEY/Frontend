@@ -8,6 +8,7 @@ import { clearRefreshCookie, type Route } from '../http';
 import { broadcastPlaza } from '../socket/clients';
 import { removeFromPlaza } from '../socket/plaza';
 import {
+  alarmEnabled,
   currentNickname,
   deleteMember,
   equippedItems,
@@ -33,6 +34,7 @@ function getMyInfo(token: string, memberId: number): MyInfoResponse {
     name,
     nickname,
     age,
+    alarm: alarmEnabled.get(memberId) ?? true,
     equippedItemList: equippedItem
       ? [{ itemId: equippedItem.itemId, imageUrl: equippedItem.itemImageUrl }]
       : [],

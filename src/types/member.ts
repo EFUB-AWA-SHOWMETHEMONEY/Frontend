@@ -25,5 +25,6 @@ export interface MyMoneyResponse {
 
 export interface MyInfoResponse extends MemberProfile {
   memberId: number;
+  alarm: boolean;
   equippedItemList: MyEquippedItem[];
 }
