@@ -86,3 +86,14 @@ test('malformed successful payment response never becomes a success', async () =
     apiClient.defaults.adapter = old;
   }
 });
+
+test('refreshFinance invalidates header balance and notification badge', async () => {
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { refreshFinance } = await import('../src/api/finance');
+  const client = new QueryClient();
+  for (const key of [['members', 'me', 'money'], ['notifications']])
+    client.setQueryData(key, {});
+  await refreshFinance(client);
+  for (const key of [['members', 'me', 'money'], ['notifications']])
+    assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join('/'));
+});

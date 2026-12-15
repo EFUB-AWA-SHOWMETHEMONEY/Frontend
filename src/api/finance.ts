@@ -27,6 +27,8 @@ export async function refreshFinance(client: QueryClient) {
     client.invalidateQueries({ queryKey: ['inventory'] }),
     client.invalidateQueries({ queryKey: ['bank'] }),
     client.invalidateQueries({ queryKey: ['auction'] }),
+    // Server creates AUCTION/DEPOSIT notifications on settlement; keep the header badge in sync.
+    client.invalidateQueries({ queryKey: ['notifications'] }),
   ]);
 }
 /** Backend LocalDateTime is KST, not the browser's local timezone. */
