@@ -18,12 +18,16 @@ const ROWS = [
   { left: 622, top: 724, count: 7 },
   { left: 748, top: 884, count: 6 },
 ];
-/** Character frame (16x24 at scale 8) centered on the cushion, body resting on its upper part. */
+/** Character frame is 16x24 at scale 8 (128x192), centered on the cushion. */
 export const SEAT_SCALE = 8;
+/** Seated pose: hide the back-view sprite's legs and feet (frame rows 21-23 = 3 rows x 8px). */
+export const SEAT_CLIP_BOTTOM = 3 * SEAT_SCALE;
+/** The clipped torso rests on the cushion's upper half, like the design. */
+const TORSO_ON_CUSHION = 40;
 export const AUCTION_SEATS = ROWS.flatMap((row) =>
   Array.from({ length: row.count }, (_, i) => ({
     left: row.left + i * 168 + 2,
-    top: row.top - 144,
+    top: row.top + TORSO_ON_CUSHION - (24 * SEAT_SCALE - SEAT_CLIP_BOTTOM),
   })),
 );
 

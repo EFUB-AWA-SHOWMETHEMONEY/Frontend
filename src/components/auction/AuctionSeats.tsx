@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Character from '@/components/common/Character';
 import {
   AUCTION_SEATS,
+  SEAT_CLIP_BOTTOM,
   SEAT_SCALE,
   assignSeats,
   type SeatedParticipant,
@@ -26,7 +27,12 @@ export default function AuctionSeats({ participants }: { participants: SeatedPar
           <li
             key={id}
             className="absolute"
-            style={{ left: AUCTION_SEATS[seat].left, top: AUCTION_SEATS[seat].top }}
+            // Clip only the bottom (legs/feet); hats may still extend above the frame.
+            style={{
+              left: AUCTION_SEATS[seat].left,
+              top: AUCTION_SEATS[seat].top,
+              clipPath: `inset(-100% -100% ${SEAT_CLIP_BOTTOM}px -100%)`,
+            }}
           >
             <Character
               species={participant.species}
