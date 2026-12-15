@@ -45,7 +45,7 @@ export default function AuctionRoom({
   const ownBid = room.bids.findLast((bid) => bid.bidderId === viewerId);
   return (
     <section
-      className="absolute inset-0 text-brown-dark"
+      className="absolute inset-0 text-[#1c1b1f]"
       aria-label={`${isPrivate ? 'Private' : 'Public'} 경매방`}
     >
       {/* Negative z-index stays inside AuctionViewport's transform stacking context, below Header. */}
@@ -53,7 +53,7 @@ export default function AuctionRoom({
         className="pointer-events-none absolute inset-0 -z-10 bg-[url('/assets/auction/room-scene.png')] bg-cover bg-center [image-rendering:pixelated]"
         aria-hidden="true"
       />
-      <div className="absolute top-[157px] left-[70px] flex items-center gap-4 rounded-full bg-ivory/95 px-5 py-2 text-xl">
+      <div className="sr-only">
         <span>
           {isPrivate ? 'Private' : 'Public'} ·{' '}
           {auction.status === 'SCHEDULED'
@@ -96,7 +96,7 @@ export default function AuctionRoom({
       )}
       {isPrivate ? (
         <section
-          className="absolute top-[285px] left-[1527px] flex h-[66px] w-[326px] items-center justify-between rounded-[23px] border-[3px] border-brown-dark bg-ivory px-[37px]"
+          className="absolute top-[285px] left-[1527px] flex h-[67px] w-[326px] items-center justify-between rounded-[23px] border-[3px] border-[#1c1b1f] bg-ivory px-[37px]"
           aria-label="내 최신 입찰가"
         >
           <span className="text-xl text-brown-muted">내 입찰가</span>
@@ -104,7 +104,7 @@ export default function AuctionRoom({
         </section>
       ) : (
         <section
-          className="absolute top-[285px] left-[1527px] h-[111px] w-[326px] rounded-[23px] border-[3px] border-brown-dark bg-ivory px-[37px] pt-[14px]"
+          className="absolute top-[285px] left-[1527px] h-[111px] w-[326px] rounded-[23px] border-[3px] border-[#1c1b1f] bg-ivory px-[37px] pt-[14px]"
           aria-label="최고 입찰자"
         >
           <p className="mb-[10px] text-xl leading-[25px] text-brown-muted">최고 입찰자</p>
@@ -127,12 +127,13 @@ export default function AuctionRoom({
       <div className="absolute top-[976px] left-[1370px] flex gap-5 [&>a]:h-[66px] [&>a]:w-[180px] [&>button]:h-[66px] [&>button]:w-[280px] [&>button]:text-[28px]">
         <Link
           href="/auction"
-          className={`${buttonStyles({ variant: 'secondary', size: 'exit' })} gap-3 hover:brightness-95`}
+          className={`${buttonStyles({ variant: 'secondary', size: 'exit' })} gap-3 text-[#1c1b1f]! hover:brightness-95`}
         >
           <span aria-hidden="true">←</span>나가기
         </Link>
         <Button
           variant="bank"
+          className="enabled:text-[#1c1b1f]"
           disabled={!canBid}
           onClick={() => {
             setNotice(0);
@@ -152,7 +153,7 @@ export default function AuctionRoom({
         {notice > 0 && auction.status !== 'ENDED' && (
           <p
             key={notice}
-            className="flex h-[55px] items-center justify-center rounded-full bg-ivory text-2xl"
+            className="flex h-[55px] items-center justify-center rounded-full bg-ivory text-2xl text-brown-dark"
           >
             입찰이 완료되었어요!
           </p>

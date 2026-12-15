@@ -28,13 +28,13 @@ export default function AuctionAuctioneer({
         : isPrivate
           ? hasOwnBid
             ? '최근에 낸 입찰가가 유효해요!'
-            : '원하는 금액을 입력해 주세요!'
+            : '입찰가를 입력해 주세요!'
           : auction.highestBid === null
             ? '첫 입찰을 기다리고 있어요!'
             : '더 부르실 분 없나요?';
   return (
     <aside
-      className="absolute top-[316px] left-[318px] h-[128px] w-[532px]"
+      className="absolute top-[316px] left-[318px] h-[128px] w-[532px] text-[#1c1b1f]"
       aria-label="펭귄 경매 진행자 안내"
     >
       {/* Penguin is part of the separately extracted static scene; only its speech changes. */}
@@ -42,7 +42,7 @@ export default function AuctionAuctioneer({
         <path
           d="M826 319C837.046 319 846 327.954 846 339V421C846 432.046 837.046 441 826 441H386C374.954 441 366 432.046 366 421V412.987L324 397L366 381.012V339C366 327.954 374.954 319 386 319H826Z"
           fill="white"
-          stroke="var(--color-brown-dark)"
+          stroke="#1c1b1f"
           strokeWidth="3"
         />
       </svg>

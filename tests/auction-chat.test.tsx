@@ -96,7 +96,7 @@ test('ended chat preserves escaped history, original dimensions and disabled sub
   );
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /닉네임/);
-  assert.match(html, /h-\[132px\]/);
+  assert.match(html, /h-\[164px\]/);
   assert.match(html, /w-\[600px\]/);
   assert.match(html, /aria-expanded="true"/);
   assert.match(html, /종료된 경매입니다/);

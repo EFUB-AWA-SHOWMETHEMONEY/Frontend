@@ -9,6 +9,9 @@ import { AUCTION_CHAT_MAX_LENGTH, MOCK_AUCTION_MEMBER_ID } from '@/constants/auc
 import { nearChatBottom, shouldSendChatKey, validAuctionChat } from '@/utils/auctionChat';
 import type { MockAuctionMessage } from '@/types/auctionMock';
 
+// Presentation-only palette; does not assign participant characters or seats.
+const nicknameColors = ['text-[#7cc46a]', 'text-coral', 'text-badge-face', 'text-yellow'];
+
 export default function AuctionRoomChat({
   auctionId,
   messages: suppliedMessages,
@@ -72,14 +75,15 @@ export default function AuctionRoomChat({
     }
   }
   const historyId = useId();
+  const senderIds = [...new Set(messages.map((message) => message.senderId))];
   return (
     <section
       className="absolute bottom-10 left-[50px] w-[600px] rounded-[20px] bg-black/70 p-5 text-white"
       aria-label="경매방 채팅"
       inert={blocked}
     >
-      <div className="flex h-8 items-center justify-between">
-        <span className="text-lg text-white/80" role="status">
+      <div className={expanded ? 'absolute top-5 right-5 z-10' : 'flex h-8 justify-end'}>
+        <span className="sr-only" role="status">
           {error || (ended ? '채팅 · 경매 종료' : `채팅 · 최대 ${AUCTION_CHAT_MAX_LENGTH}자`)}
         </span>
         <button
@@ -121,14 +125,18 @@ export default function AuctionRoomChat({
               list.scrollTop,
             );
           }}
-          className="h-[132px] overflow-y-auto pr-2 text-xl leading-8"
+          className="h-[164px] overflow-y-auto pr-12 text-xl leading-[41px]"
           role="log"
           aria-label="채팅 내역"
         >
           {messages.length ? (
             messages.map((message) => (
               <p key={message.messageId} className="[overflow-wrap:anywhere] whitespace-pre-wrap">
-                <span className="mr-3 text-badge-face">{message.senderName}</span>
+                <span
+                  className={`mr-3 ${nicknameColors[senderIds.indexOf(message.senderId) % nicknameColors.length]}`}
+                >
+                  {message.senderName}
+                </span>
                 {message.content}
               </p>
             ))
@@ -137,6 +145,11 @@ export default function AuctionRoomChat({
           )}
         </div>
       </div>
+      {error && (
+        <p role="alert" className="mb-2 text-xl text-red-light">
+          {error}
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -178,7 +191,7 @@ export default function AuctionRoomChat({
         <button
           disabled={disabled || !validAuctionChat(draft)}
           type="submit"
-          className="h-[33px] w-[74px] shrink-0 cursor-pointer rounded-full bg-coral text-xl text-white disabled:cursor-not-allowed disabled:bg-coral/60"
+          className="h-[33px] w-[74px] shrink-0 cursor-pointer rounded-full bg-coral text-xl text-white disabled:cursor-not-allowed"
         >
           보내기
         </button>

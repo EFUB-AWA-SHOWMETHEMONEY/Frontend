@@ -40,19 +40,23 @@ export default function AuctionResultModal({
   }, []);
   const sold = result.status === 'SOLD';
   const pending = result.status === 'PENDING_TIE';
+  const itemSize =
+    auction.itemId === 'heart'
+      ? { width: 120, height: 40 }
+      : { width: 108, height: auction.itemId === 'wizard' ? 81 : 90 };
   return (
     <dialog
       ref={dialog}
       aria-labelledby={title}
       onCancel={(event) => event.preventDefault()}
-      className="moa-modal fixed top-[calc(309px*var(--result-scale,1))] left-[calc(50vw-230px*var(--result-scale,1))] m-0 h-[463px] max-h-none w-[460px] max-w-none origin-top-left scale-[var(--result-scale,1)] rounded-xl border border-[#eeeeee] bg-white p-0 text-center font-jua text-brown-dark"
+      className="moa-modal fixed top-[calc(309px*var(--result-scale,1))] left-[calc(50vw-230px*var(--result-scale,1))] m-0 h-[463px] max-h-none w-[460px] max-w-none origin-top-left scale-[var(--result-scale,1)] rounded-xl border border-[#eeeeee] bg-white p-0 text-center font-jua text-[#1c1b1f]"
     >
       <div className="absolute top-[59px] left-[109px] flex h-[160px] w-[240px] items-center justify-center rounded-[10px] bg-cream">
         <Image
           src={auction.itemImage}
           alt={auction.itemName}
-          width={108}
-          height={90}
+          width={itemSize.width}
+          height={itemSize.height}
           unoptimized
           className="max-h-[100px] object-contain [image-rendering:pixelated]"
         />
@@ -77,7 +81,7 @@ export default function AuctionResultModal({
       </p>
       <Link
         href="/"
-        className="absolute top-[368px] left-[79px] flex h-[55px] w-[300px] items-center justify-center rounded-[20px] border-[3px] border-b-[7px] border-brown-dark bg-ivory text-xl focus-visible:outline-3 focus-visible:outline-offset-4"
+        className="absolute top-[368px] left-[79px] flex h-[55px] w-[300px] items-center justify-center rounded-[20px] border-[3px] border-b-[7px] border-brown-dark bg-ivory text-xl text-brown-dark focus-visible:outline-3 focus-visible:outline-offset-4"
       >
         광장으로 이동
       </Link>

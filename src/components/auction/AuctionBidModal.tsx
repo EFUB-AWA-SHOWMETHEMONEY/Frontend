@@ -94,7 +94,7 @@ export default function AuctionBidModal({
         isOpen
         onClose={onClose}
         title="입찰하기"
-        className="inset-auto! top-[calc(var(--bid-top)*var(--modal-scale))]! left-[calc(50vw-400px*var(--modal-scale))]! m-0! h-[var(--bid-height)]! max-h-none! w-[800px]! max-w-none! origin-top-left scale-[var(--modal-scale)] overflow-visible! p-10! [&>div:last-child]:absolute [&>div:last-child]:right-10 [&>div:last-child]:bottom-10 [&>h2]:absolute [&>h2]:top-10 [&>h2]:left-10"
+        className="inset-auto! top-[calc(var(--bid-top)*var(--modal-scale))]! left-[calc(50vw-400px*var(--modal-scale))]! m-0! h-[var(--bid-height)]! max-h-none! w-[800px]! max-w-none! origin-top-left scale-[var(--modal-scale)] overflow-visible! p-10! text-[#1c1b1f]! [&>div:last-child]:absolute [&>div:last-child]:right-10 [&>div:last-child]:bottom-10 [&>div:last-child>button:enabled]:text-[#1c1b1f] [&>h2]:absolute [&>h2]:top-10 [&>h2]:left-10 [&>h2]:text-black"
         actions={
           <Button
             variant="bank"
@@ -134,7 +134,7 @@ export default function AuctionBidModal({
             입찰 금액
           </label>
           <div
-            className={`absolute right-10 left-10 flex h-[66px] items-center gap-4 rounded-[15px] border-[3px] border-brown-muted px-5 focus-within:border-brown-dark ${isPrivate ? 'top-[280px]' : 'top-[248px]'}`}
+            className={`absolute right-10 left-10 flex items-center gap-4 rounded-[15px] border-[3px] border-brown-muted px-5 focus-within:border-brown-dark ${isPrivate && !value ? 'h-[58px]' : 'h-[66px]'} ${isPrivate ? 'top-[280px]' : 'top-[248px]'}`}
           >
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
             <input
@@ -151,7 +151,7 @@ export default function AuctionBidModal({
               placeholder="예) 1,500"
               aria-invalid={Boolean(error)}
               aria-describedby={error ? errorId : undefined}
-              className="min-w-0 flex-1 bg-transparent text-[32px] text-brown-dark outline-none placeholder:text-xl placeholder:text-brown-muted"
+              className="min-w-0 flex-1 bg-transparent text-[32px] text-[#1c1b1f] outline-none placeholder:text-xl placeholder:text-brown-muted"
             />
           </div>
           {error && (

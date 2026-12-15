@@ -27,7 +27,7 @@ export default function AuctionItemPanel({
           className={`absolute object-contain [image-rendering:pixelated] ${image.position}`}
         />
       </div>
-      <div className="relative -mt-[77px] h-[122px] border-[3px] border-brown-dark bg-[#a7774e] px-[18px] pt-[13px]">
+      <div className="relative -mt-[77px] h-[122px] border-[3px] border-[#1c1b1f] bg-[#a7774e] px-[18px] pt-[13px]">
         <div className="mb-[6px] flex items-center justify-between gap-3 text-ivory">
           <h1 className="min-w-0 truncate text-2xl leading-[30px]" title={auction.itemName}>
             {auction.itemName}
@@ -36,7 +36,7 @@ export default function AuctionItemPanel({
             시작가 {auction.startingPrice.toLocaleString('ko-KR')}
           </p>
         </div>
-        <div className="flex h-[55px] items-center justify-between gap-3 rounded-[15px] border-[3px] border-brown-muted bg-white px-[26px] text-xl">
+        <div className="flex h-[55px] items-center justify-between gap-3 rounded-[15px] border-[3px] border-brown-muted bg-white px-[26px] text-xl text-[#1c1b1f]">
           {auction.type === 'PRIVATE' ? (
             <p className="flex w-full items-center justify-center gap-3 whitespace-nowrap">
               <svg

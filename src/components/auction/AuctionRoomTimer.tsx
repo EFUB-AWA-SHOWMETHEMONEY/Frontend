@@ -18,7 +18,7 @@ export default function AuctionRoomTimer({ auction, now }: { auction: MockAuctio
   const percent = Math.max(0, Math.min(100, (seconds / duration) * 100));
   return (
     <section
-      className="absolute top-[173px] left-[1527px] h-[98px] w-[326px] rounded-[23px] border-[3px] border-brown-dark bg-ivory px-[37px] pt-[13px]"
+      className="absolute top-[173px] left-[1527px] h-[98px] w-[326px] rounded-[23px] border-[3px] border-[#1c1b1f] bg-ivory px-[37px] pt-[13px] text-[#1c1b1f]"
       aria-label="경매 남은 시간"
     >
       <div className="flex items-center justify-between">
@@ -37,7 +37,7 @@ export default function AuctionRoomTimer({ auction, now }: { auction: MockAuctio
         aria-valuemax={100}
         aria-valuenow={Math.round(percent)}
       >
-        <div className="h-full rounded-full bg-brown-dark" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-[#1c1b1f]" style={{ width: `${percent}%` }} />
       </div>
     </section>
   );

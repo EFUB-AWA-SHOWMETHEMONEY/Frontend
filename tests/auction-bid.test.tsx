@@ -152,7 +152,7 @@ test('waiting timer shows five-minute duration and Private speech distinguishes 
   assert.match(html, /05:00/);
   store.getState().startDemoAuction(auction.id);
   const active = store.getState().getAuction(auction.id)!;
-  assert.match(renderToStaticMarkup(<AuctionAuctioneer auction={active} />), /원하는 금액을 입력/);
+  assert.match(renderToStaticMarkup(<AuctionAuctioneer auction={active} />), /입찰가를 입력/);
   assert.match(
     renderToStaticMarkup(<AuctionAuctioneer auction={active} hasOwnBid />),
     /최근에 낸 입찰가가 유효/,
