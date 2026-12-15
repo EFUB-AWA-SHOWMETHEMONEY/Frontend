@@ -12,8 +12,6 @@ import AuctionViewport from '@/components/auction/AuctionViewport';
 import { useMyInfo } from '@/hooks/useMyInfo';
 import { useMyMoney } from '@/hooks/useMyMoney';
 import { hydrateMemberStore } from '@/stores/memberStore';
-import { useQuizStore } from '@/stores/quizStore';
-import { dailyQuiz } from '@/constants/quiz';
 
 // 1920x1080 공통 틀(DesignViewport)을 쓰는 페이지와 틀 바깥 배경
 const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = {
@@ -36,28 +34,21 @@ export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const nickname = useMyInfo().data?.nickname ?? '';
   const myMoney = useMyMoney();
-  const quizRewards = useQuizStore((state) => state.totalRewards);
   useEffect(() => {
     void hydrateMemberStore();
   }, []);
 
   const mockBalance = useStore(memberStore, (state) => state.balance);
-  // Mock 모드에서는 모든 화면의 Header가 경매·은행·상점과 같은 Mock 원장 잔액을 표시
-  const mockRoute = financeMock && pathname !== '/quiz';
+  // 모든 화면이 같은 잔액을 표시: Mock 모드는 공용 Mock 원장, 실제 모드는 서버 회원 잔액
+  const mockRoute = financeMock;
   const header = (
     <>
       {!financeMock && <PrivateRevealCoordinator />}
       <Header
         nickname={nickname}
-        balance={
-          mockRoute
-            ? mockBalance
-            : pathname === '/quiz'
-              ? dailyQuiz.initialBalance + quizRewards
-              : myMoney.data?.money
-        }
+        balance={mockRoute ? mockBalance : myMoney.data?.money}
         onRetryBalance={
-          !mockRoute && pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
+          !mockRoute && myMoney.isError && !myMoney.isFetching
             ? () => void myMoney.refetch()
             : undefined
         }
