@@ -42,11 +42,8 @@ export default function MainShell({ children }: { children: ReactNode }) {
   }, []);
 
   const mockBalance = useStore(memberStore, (state) => state.balance);
-  const mockRoute =
-    financeMock &&
-    ['/auction', '/bank', '/shop'].some(
-      (path) => pathname === path || pathname.startsWith(`${path}/`),
-    );
+  // Mock 모드에서는 모든 화면의 Header가 경매·은행·상점과 같은 Mock 원장 잔액을 표시
+  const mockRoute = financeMock && pathname !== '/quiz';
   const header = (
     <>
       {!financeMock && <PrivateRevealCoordinator />}
