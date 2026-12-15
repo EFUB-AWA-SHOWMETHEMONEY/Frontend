@@ -54,3 +54,18 @@
 - 통합: `integration/auction-bank-shop-api`. 공통·경매·은행·상점 기능별 브랜치를 테스트 후 순차 fast-forward 병합했다. 원격 push 없음.
 - 브라우저/Computer Use/Playwright/스크린샷 검증은 수행하지 않았다. 타입 검사, Node 테스트, 전체 ESLint, production build로 검증한다.
 - 실제 화면 확인: 경매 생성/입퇴장/Public 입찰/Private 마감 공개/재접속/결과, 은행 가입·내 계좌, 상점 상세·구매·잔액 갱신. 실서버에서 다중 사용자 경매와 WebSocket 계약 확인이 필요하다.
+
+## 공통 Header·프로필·알림
+
+- Header는 `MainShell`이 모든 화면에 공통으로 렌더링하며 광장과 의존 관계가 없다. 프로필(`ProfilePanel`)과 알림(`NotificationPanel`) 팝업은 develop에서 팀원 작업(MOAMOA-93, MOAMOA-103)으로 이미 구현·연동되어 있어 재구현하지 않았다.
+  - 프로필: `GET /api/members/me`, 정보 수정(닉네임 중복 확인 포함), 로그아웃, 탈퇴.
+  - 알림: `GET /api/notifications`(unreadCount 배지), 읽음, 삭제, 알림 표시 ON/OFF. 화면 이동 시 목록을 다시 조회한다.
+- `backup/plaza-popups-local`은 Mock 데이터 기반의 광장 전용 구 구현이라 병합하지 않았다. 브랜치는 보존한다.
+- 잔액: Header는 `['members','me','money']`를 사용한다. `refreshFinance`의 `['members','me']` 무효화가 이 키를 포함하므로 경매·은행·상점 거래 후 함께 갱신된다. 경매 정산과 예금에서 서버가 생성하는 AUCTION/DEPOSIT 알림 배지도 갱신되도록 `refreshFinance`가 `['notifications']`를 무효화한다.
+- Mock 모드(`NEXT_PUBLIC_FINANCE_MODE=mock`)에서 경매·은행·상점 화면의 Header 잔액은 Mock 잔액이다. 프로필·알림은 Mock 모드와 무관하게 실제 API를 사용한다.
+
+### 백엔드 확인 필요
+
+1. 알림 응답에 `tradeId` 등 대상 식별자가 없어 알림 카드에서 거래 수락·거절(`PATCH /api/trades/{tradeId}`)을 연결할 수 없다. 현재 알림 카드에는 수락·거절 버튼을 두지 않는다(미지원). 백업 브랜치의 수락·거절 UI는 Mock 전용이었다.
+2. 알림 삭제가 개요 문서에는 `DELETE /notifications/{id}`로 되어 있지만, 상세 명세와 현재 구현은 `PATCH /api/notifications/{id}/delete`다. 상세 명세를 따른다.
+3. 알림 실시간 푸시 채널이 명세에 없다. 화면 이동과 거래 후 재조회로 갱신한다.
