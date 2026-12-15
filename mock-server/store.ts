@@ -80,3 +80,22 @@ export function isNicknameTaken(nickname: string, exceptMemberId?: number) {
     BOT_NICKNAMES.some((bot) => bot.toLowerCase() === target)
   );
 }
+
+// 개발 테스트 회원: 목업 서버가 켜질 때마다 준비 (프론트 Mock 모드 자동 로그인 계정과 동일)
+export const TEST_MEMBER = {
+  loginId: 'test',
+  password: 'test1234',
+  nickname: '모아테스터',
+  name: '김모아',
+  age: 12,
+};
+{
+  const memberId = createMemberId();
+  memberIds.set(TEST_MEMBER.nickname, memberId);
+  profiles.set(memberId, { name: TEST_MEMBER.name, age: TEST_MEMBER.age });
+  accounts.set(TEST_MEMBER.loginId, {
+    password: TEST_MEMBER.password,
+    memberId,
+    nickname: TEST_MEMBER.nickname,
+  });
+}
