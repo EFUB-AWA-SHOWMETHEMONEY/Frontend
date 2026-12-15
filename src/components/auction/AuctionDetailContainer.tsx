@@ -1,4 +1,6 @@
 'use client';
+import { financeMock } from '@/api/finance';
+import AuctionApiRoom from './AuctionApiRoom';
 
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -14,7 +16,7 @@ const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-export default function AuctionDetailContainer({ auctionId }: { auctionId: string }) {
+export function MockAuctionDetailContainer({ auctionId }: { auctionId: string }) {
   // Memory store is synchronous. Wait for the browser snapshot before classifying IDs:
   // the server cannot know about auctions created during this client session.
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -53,4 +55,8 @@ export default function AuctionDetailContainer({ auctionId }: { auctionId: strin
       nickname={nickname}
     />
   );
+}
+
+export default function AuctionDetailContainer(props: { auctionId: string }) {
+  return financeMock ? <MockAuctionDetailContainer {...props} /> : <AuctionApiRoom {...props} />;
 }

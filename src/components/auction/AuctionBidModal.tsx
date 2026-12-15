@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { MockAuction } from '@/types/auctionMock';
+import { financeError } from '@/api/finance';
 import Image from 'next/image';
 import { useStore } from 'zustand';
 import Modal from '@/components/common/Modal';
@@ -16,18 +18,28 @@ export default function AuctionBidModal({
   now,
   onClose,
   onSuccess,
+  remote,
 }: {
+  remote?: {
+    auction: MockAuction;
+    balance: number;
+    ready: boolean;
+    submit: (amount: number) => Promise<void>;
+  };
   auctionId: string;
   bidderId: string;
   now: Date;
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const auction = useStore(auctionStore, (state) =>
+  const mockAuction = useStore(auctionStore, (state) =>
     state.auctions.find((entry) => entry.id === auctionId),
   );
-  const balance = useStore(memberStore, (state) => state.balance);
-  const hydrated = useStore(memberStore, (state) => state.hydrated);
+  const mockBalance = useStore(memberStore, (state) => state.balance);
+  const mockHydrated = useStore(memberStore, (state) => state.hydrated);
+  const auction = remote?.auction ?? mockAuction;
+  const balance = remote?.balance ?? mockBalance;
+  const hydrated = remote ? remote.ready : mockHydrated;
   const [value, setValue] = useState('');
   const [failure, setFailure] = useState<{ message: string; snapshot: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -59,11 +71,22 @@ export default function AuctionBidModal({
     return () => window.removeEventListener('resize', fit);
   }, []);
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (submitted.current || !validation.ok) return;
     submitted.current = true;
     setSubmitting(true);
+    if (remote) {
+      try {
+        await remote.submit(validation.amount);
+        onSuccess();
+      } catch (cause) {
+        setFailure({ message: financeError(cause), snapshot });
+        submitted.current = false;
+        setSubmitting(false);
+      }
+      return;
+    }
     requestId.current ??= crypto.randomUUID();
     const result = auctionStore
       .getState()
@@ -92,7 +115,9 @@ export default function AuctionBidModal({
     >
       <Modal
         isOpen
-        onClose={onClose}
+        onClose={() => {
+          if (!submitting) onClose();
+        }}
         title="입찰하기"
         className="inset-auto! top-[calc(var(--bid-top)*var(--modal-scale))]! left-[calc(50vw-400px*var(--modal-scale))]! m-0! h-[var(--bid-height)]! max-h-none! w-[800px]! max-w-none! origin-top-left scale-[var(--modal-scale)] overflow-visible! p-10! text-[#1c1b1f]! [&>div:last-child]:absolute [&>div:last-child]:right-10 [&>div:last-child]:bottom-10 [&>div:last-child>button:enabled]:text-[#1c1b1f] [&>h2]:absolute [&>h2]:top-10 [&>h2]:left-10 [&>h2]:text-black"
         actions={

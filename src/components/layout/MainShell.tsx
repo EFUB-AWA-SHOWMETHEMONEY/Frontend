@@ -3,6 +3,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from './Header';
+import PrivateRevealCoordinator from '@/components/auction/PrivateRevealCoordinator';
+import { financeMock } from '@/api/finance';
+import { useStore } from 'zustand';
+import { memberStore } from '@/stores/memberStore';
 import DesignViewport, { HeaderZoomContext } from './DesignViewport';
 import AuctionViewport from '@/components/auction/AuctionViewport';
 import { useMyInfo } from '@/hooks/useMyInfo';
@@ -37,16 +41,31 @@ export default function MainShell({ children }: { children: ReactNode }) {
     void hydrateMemberStore();
   }, []);
 
+  const mockBalance = useStore(memberStore, (state) => state.balance);
+  const mockRoute =
+    financeMock &&
+    ['/auction', '/bank', '/shop'].some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`),
+    );
   const header = (
-    <Header
-      nickname={nickname}
-      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : myMoney.data?.money}
-      onRetryBalance={
-        pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
-          ? () => void myMoney.refetch()
-          : undefined
-      }
-    />
+    <>
+      {!financeMock && <PrivateRevealCoordinator />}
+      <Header
+        nickname={nickname}
+        balance={
+          mockRoute
+            ? mockBalance
+            : pathname === '/quiz'
+              ? dailyQuiz.initialBalance + quizRewards
+              : myMoney.data?.money
+        }
+        onRetryBalance={
+          !mockRoute && pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
+            ? () => void myMoney.refetch()
+            : undefined
+        }
+      />
+    </>
   );
   if (pathname === '/auction' || pathname.startsWith('/auction/')) {
     // 경매장은 아직 공통 틀 밖이지만 자체 틀이 1배까지만 줄여서 헤더 배율이 같음

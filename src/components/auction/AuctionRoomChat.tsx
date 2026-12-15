@@ -17,7 +17,9 @@ export default function AuctionRoomChat({
   messages: suppliedMessages,
   ended,
   blocked = false,
+  remote,
 }: {
+  remote?: { send: (content: string) => void; ready: boolean };
   auctionId: string;
   messages?: readonly MockAuctionMessage[];
   ended: boolean;
@@ -40,7 +42,7 @@ export default function AuctionRoomChat({
   const history = useRef<HTMLDivElement>(null);
   const followBottom = useRef(true);
   const savedTop = useRef(0);
-  const disabled = ended || blocked || !hydrated;
+  const disabled = ended || blocked || (remote ? !remote.ready : !hydrated);
   const lastId = messages.at(-1)?.messageId;
   useLayoutEffect(() => {
     const list = history.current;
@@ -52,9 +54,16 @@ export default function AuctionRoomChat({
     if (disabled || sending.current || composing.current || !validAuctionChat(draftRef.current))
       return;
     const member = memberStore.getState();
-    if (!member.hydrated) return;
+    if (!remote && !member.hydrated) return;
     sending.current = true;
     try {
+      if (remote) {
+        remote.send(draftRef.current);
+        draftRef.current = '';
+        setDraft('');
+        setError('');
+        return;
+      }
       const result = auctionStore.getState().sendChat({
         auctionId,
         senderId: MOCK_AUCTION_MEMBER_ID,
@@ -70,6 +79,8 @@ export default function AuctionRoomChat({
       draftRef.current = '';
       setDraft('');
       setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '?? ??? ?????.');
     } finally {
       sending.current = false;
     }

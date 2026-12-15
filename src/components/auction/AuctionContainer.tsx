@@ -1,4 +1,6 @@
 'use client';
+import { financeMock } from '@/api/finance';
+import AuctionApiList from './AuctionApiList';
 
 import { useState } from 'react';
 import { useAuctionLifecycle } from '@/hooks/useAuctionLifecycle';
@@ -11,7 +13,7 @@ import type { AuctionType, CreateAuctionInput } from '@/types/auction';
 import AuctionList from './AuctionList';
 import AuctionCreateModal from './AuctionCreateModal';
 
-export default function AuctionContainer() {
+function MockAuctionContainer() {
   useAuctionLifecycle();
   const router = useRouter();
   const auctions = useStore(auctionStore, (state) => state.auctions);
@@ -61,4 +63,8 @@ export default function AuctionContainer() {
       )}
     </>
   );
+}
+
+export default function AuctionContainer() {
+  return financeMock ? <MockAuctionContainer /> : <AuctionApiList />;
 }
