@@ -1,4 +1,5 @@
 export interface BankProduct {
+  serverTerms?: { durationDays: number; maxDeposit: number; interestRate: number };
   id: string;
   name: string;
   description: string;
