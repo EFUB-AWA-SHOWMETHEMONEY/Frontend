@@ -53,13 +53,13 @@ test('O and X each persist one reward; repeated submissions cannot overwrite it'
     store.getState().submit(answer === 'O' ? 'X' : 'O');
     assert.equal(localStorage.getItem(key), saved);
     assert.equal(store.getState().record.rewarded, true);
-    assert.equal(store.getState().record.reward, answer === 'O' ? 100 : 10);
-    assert.equal(store.getState().totalRewards, answer === 'O' ? 100 : 10);
+    assert.equal(store.getState().record.reward, answer === 'O' ? 500 : 0);
+    assert.equal(store.getState().totalRewards, answer === 'O' ? 500 : 0);
     assert.equal(store.getState().screen, answer === 'O' ? 'correct' : 'incorrect');
     const restored = loadStore().useQuizStore;
     restored.getState().enter();
     assert.equal(restored.getState().screen, 'completed');
-    assert.equal(restored.getState().totalRewards, answer === 'O' ? 100 : 10);
+    assert.equal(restored.getState().totalRewards, answer === 'O' ? 500 : 0);
     restored.getState().submit(answer);
     assert.equal(localStorage.getItem(key), saved);
   }
@@ -95,14 +95,14 @@ test('midnight resets participation but preserves rewards across days and reload
   store.getState().tick();
   assert.equal(store.getState().screen, 'question');
   assert.equal(store.getState().record, null);
-  assert.equal(store.getState().totalRewards, 100);
+  assert.equal(store.getState().totalRewards, 500);
   assert.notEqual(localStorage.getItem(key), null);
   store.getState().submit('X');
-  assert.equal(store.getState().totalRewards, 110);
+  assert.equal(store.getState().totalRewards, 500);
   const restored = loadStore().useQuizStore;
   restored.getState().enter();
   assert.equal(restored.getState().screen, 'completed');
-  assert.equal(restored.getState().totalRewards, 110);
+  assert.equal(restored.getState().totalRewards, 500);
 });
 
 test('legacy O/X records retain participation with the corresponding reward', (t) => {
@@ -120,7 +120,7 @@ test('legacy O/X records retain participation with the corresponding reward', (t
     );
     store.getState().enter();
     assert.equal(store.getState().screen, 'completed');
-    assert.equal(store.getState().totalRewards, answer === 'O' ? 100 : 10);
+    assert.equal(store.getState().totalRewards, answer === 'O' ? 500 : 0);
   }
 });
 
@@ -132,7 +132,7 @@ test('duplicated saved attempts cannot multiply the same daily reward', (t) => {
   const record = store.getState().record;
   localStorage.setItem(key, JSON.stringify({ version: 2, attempts: [record, record] }));
   store.getState().tick();
-  assert.equal(store.getState().totalRewards, 100);
+  assert.equal(store.getState().totalRewards, 500);
 });
 
 test('storage failure does not claim that a reward was paid', (t) => {

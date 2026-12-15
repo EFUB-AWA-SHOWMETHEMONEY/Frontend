@@ -1,8 +1,15 @@
 import styles from './quiz.module.css';
-import { dailyQuiz } from '@/constants/quiz';
 import type { QuizScreen } from '@/stores/quizStore';
 
-export default function QuizSpeechBubble({ screen = 'question' }: { screen?: QuizScreen }) {
+export default function QuizSpeechBubble({
+  screen = 'question',
+  question,
+  explanation,
+}: {
+  screen?: QuizScreen;
+  question: string;
+  explanation: string;
+}) {
   const result = screen === 'correct' || screen === 'incorrect';
   const completed = screen === 'completed';
   return (
@@ -17,8 +24,8 @@ export default function QuizSpeechBubble({ screen = 'question' }: { screen?: Qui
             >
               {screen === 'correct' ? '정답이에요!' : '아쉬워요, 오답이에요.'}
             </h1>
-            <p className={styles.resultQuestion}>{dailyQuiz.question}</p>
-            <p className={styles.explanation}>{dailyQuiz.explanation}</p>
+            <p className={styles.resultQuestion}>{question}</p>
+            <p className={styles.explanation}>{explanation}</p>
           </>
         ) : (
           <>
@@ -28,7 +35,7 @@ export default function QuizSpeechBubble({ screen = 'question' }: { screen?: Qui
                 : '오늘의 퀴즈에 어서 와요! 맞히면 선물을 받을 수 있어요'}
             </p>
             <h1 id="quiz-question" className={styles.question}>
-              {completed ? '다음 퀴즈를 기다려주세요.' : dailyQuiz.question}
+              {completed ? '다음 퀴즈를 기다려주세요.' : question}
             </h1>
             <p className={styles.hint}>
               {completed ? '매일 자정에 초기화돼요.' : '맞으면 O, 아니면 X를 선택해주세요'}

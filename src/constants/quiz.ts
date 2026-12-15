@@ -5,7 +5,7 @@ export const dailyQuiz = {
   answer: 'O' as const,
   explanation:
     '은행에 돈을 맡기면, 은행은 그 돈을 쓰는 대가로 이자를 줘요. 많이 맡길수록, 오래 맡길수록 이자는 늘어나요.',
-  correctReward: 100,
-  incorrectReward: 10,
+  correctReward: 500,
+  incorrectReward: 0,
   initialBalance: 1000,
 };

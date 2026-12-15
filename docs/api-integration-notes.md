@@ -93,7 +93,7 @@
 
 - Header는 모든 화면에서 한 가지 출처만 사용한다. Mock 모드는 공용 Mock 원장, 실제 모드는 `GET /api/members/me` 잔액이다. 퀴즈 화면의 별도 `1000 + 보상` 계산을 제거했다.
 - Mock 모드의 퀴즈 보상은 새로 저장된 답안에 한해 공용 Mock 원장에 한 번 입금된다.
-- 실제 모드의 퀴즈는 아직 로컬 데모(퀴즈 API 미연동, 팀원 담당)라서 보상이 서버 잔액에 반영되지 않으며, 프론트는 임의로 더하지 않는다. 퀴즈 API(`POST /api/quiz/today/{quizId}`)를 연동한 뒤 `refreshFinance` 또는 회원 정보 재조회가 필요하다.
+- 퀴즈: 실제 모드는 `GET /api/quiz/today`, `POST /api/quiz/today/{quizId}`(body `{answer: boolean}`, O=true)를 쓴다(`QuizApiMain`). 첫 번째 미풀이 퀴즈를 보여주고, 409(이미 제출)는 목록을 다시 조회한다. 응답에 보상 금액이 없어 정답 보상 500(오답 0)은 `dailyQuiz`의 고정값이며, 정답일 때만 잔액을 다시 조회한다. 목업 서버에는 퀴즈 API가 없으며, Mock 모드(`NEXT_PUBLIC_FINANCE_MODE=mock`)는 기존 로컬 데모(`QuizDemo`)를 쓴다.
 
 ### 참가자 좌석 (프론트 가정)
 

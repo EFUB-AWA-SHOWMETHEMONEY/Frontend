@@ -22,18 +22,28 @@ export default function QuizStatusCard({
         {formatCountdown(remainingSeconds)}
       </p>
     </section>
+  ) : correct ? (
+    <section
+      className={`${styles.statusCard} ${styles.rewardCard}`}
+      data-correct
+      aria-label="정답 보상"
+    >
+      <h2 className={styles.cardTitle}>정답 보상</h2>
+      <p className={styles.rewardAmount}>
+        <Image src="/assets/ui/coin.svg" alt="" width={54} height={54} />+{dailyQuiz.correctReward}
+      </p>
+      <p className={styles.rewardHint}>보유 화폐에 보상이 지급되었습니다.</p>
+    </section>
   ) : (
     <section
       className={`${styles.statusCard} ${styles.rewardCard}`}
-      data-correct={correct}
-      aria-label={correct ? '정답 보상' : '참여 보상'}
+      data-correct={false}
+      aria-label="보상 없음"
     >
-      <h2 className={styles.cardTitle}>{correct ? '정답 보상' : '참여 보상'}</h2>
-      <p className={styles.rewardAmount}>
-        <Image src="/assets/ui/coin.svg" alt="" width={54} height={54} />+
-        {correct ? dailyQuiz.correctReward : dailyQuiz.incorrectReward}
+      <h2 className={styles.cardTitle}>보상 없음</h2>
+      <p className={`${styles.rewardHint} mt-6`}>
+        정답을 맞히면 {dailyQuiz.correctReward}코인을 받을 수 있어요.
       </p>
-      <p className={styles.rewardHint}>보유 화폐에 보상이 지급되었습니다.</p>
     </section>
   );
 }
