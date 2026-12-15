@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { viewportScale } from '@/utils/viewport';
+import { lockRootScroll, viewportScale } from '@/utils/viewport';
 
 interface ScaleOptions {
   width?: number;
@@ -25,13 +25,7 @@ export function useScaledViewport({
     const content = contentRef.current;
     const header = belowHeader ? document.querySelector('header') : null;
     if (!viewport || !content || (belowHeader && !header)) return;
-    const root = document.documentElement;
-    const previousOverflow = root.style.overflow;
-    const previousGutter = root.style.scrollbarGutter;
-    if (lockScroll) {
-      root.style.overflow = 'hidden';
-      root.style.scrollbarGutter = 'auto';
-    }
+    const restoreScroll = lockScroll ? lockRootScroll() : null;
     const fit = () => {
       if (header) {
         viewport.style.top = `${header.getBoundingClientRect().bottom + Math.min(48, window.innerHeight * 0.04)}px`;
@@ -54,10 +48,7 @@ export function useScaledViewport({
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', fit);
-      if (lockScroll) {
-        root.style.overflow = previousOverflow;
-        root.style.scrollbarGutter = previousGutter;
-      }
+      restoreScroll?.();
     };
   }, [width, height, belowHeader, lockScroll]);
 

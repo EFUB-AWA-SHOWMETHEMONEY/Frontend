@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -190,11 +191,11 @@ test('Private HTML contains only the latest own bid and never an opponent amount
 test('MainShell supplies exactly one Header and fixed viewport to a detail room', () => {
   const room = makeStore().getState().getRoomData('auction-002', viewerId)!;
   const html = renderToStaticMarkup(
-    <PathnameContext.Provider value="/auction/auction-002">
+    <QueryClientProvider client={new QueryClient()}><PathnameContext.Provider value="/auction/auction-002">
       <MainShell>
         <AuctionRoom room={room} viewerId={viewerId} nickname="나" />
       </MainShell>
-    </PathnameContext.Provider>,
+    </PathnameContext.Provider></QueryClientProvider>,
   );
   assert.equal((html.match(/<header\b/g) ?? []).length, 1);
   assert.equal((html.match(/fixed inset-0/g) ?? []).length, 1);

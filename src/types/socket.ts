@@ -12,6 +12,7 @@ export const STOMP_DEST = {
 // 착용 아이템 정보
 export interface EquippedItem {
   itemId: number;
+  itemCode: string;
   itemImageUrl: string;
 }
 
@@ -28,7 +29,7 @@ export interface PlazaParticipant {
 export interface MovePayload {
   x: number;
   y: number;
-  seq: number; // 광장 구독이 하나도 없다가 새로 입장할 때 1부터 다시 시작 (구독 추가 시에는 이어서). 서버도 재입장 시 초기화
+  seq: number; // 광장 구독마다 1부터 시작. 같은 회원이 다른 탭에서 구독하면 서버가 세션을 교체하고 seq를 초기화
 }
 
 // /app/plaza/chat
@@ -87,8 +88,9 @@ export interface PlazaSnapshot {
 // 에러 코드, 형식
 export type SocketErrorCode =
   | 'INVALID_STOMP_AUTH_HEADER' // CONNECT에 Authorization 없음 / Bearer 아님
-  | 'INVALID_AUTH_TOKEN' // 토큰 파싱 실패
-  | 'EXPIRED_AUTH_TOKEN' // 토큰 만료
+  | 'INVALID_STOMP_DESTINATION' // 허용되지 않은 경로
+  | 'INVALID_ACCESS_TOKEN' // 위조·형식 오류 토큰
+  | 'EXPIRED_ACCESS_TOKEN' // 토큰 만료
   | 'MEMBER_NOT_FOUND' // 입장 시 회원 없음
   | 'NOT_IN_ROOM' // 광장 입장 없이 이동 발행
   | 'BAD_REQUEST' // 페이로드 검증 실패

@@ -58,7 +58,7 @@ export default function AuctionRoomChat({
       const result = auctionStore.getState().sendChat({
         auctionId,
         senderId: MOCK_AUCTION_MEMBER_ID,
-        senderName: member.nickname,
+        senderName: '?',
         content: draftRef.current,
         requestId: crypto.randomUUID(),
       });

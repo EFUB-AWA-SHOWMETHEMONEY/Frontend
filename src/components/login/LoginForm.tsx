@@ -1,10 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
+import { login } from '@/api/auth';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
+import { authStore } from '@/stores/authStore';
+import { clearLoginNotice, getKakaoLoginUrl, getLoginNotice } from '@/utils/socialAuth';
 
 const LOGIN_MENUS = [
   { label: '아이디 찾기' },
@@ -12,23 +17,50 @@ const LOGIN_MENUS = [
   { label: '회원가입', href: '/signup' },
 ] as const;
 
+const SOCIAL_LOGIN_ERROR_MESSAGES: Record<string, string> = {
+  INVALID_AUTHORIZATION_CODE: '카카오 로그인이 취소되었거나 실패했어요. 다시 시도해 주세요.',
+  OAUTH_SERVER_ERROR: '카카오 서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+};
+const SOCIAL_LOGIN_FAILED_MESSAGE = '카카오 로그인에 실패했어요. 다시 시도해 주세요.';
+
 export default function LoginForm() {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const router = useRouter();
+  const socialError = useSearchParams().get('error');
+  const [errorMessage, setErrorMessage] = useState(
+    () =>
+      getLoginNotice() ??
+      (socialError
+        ? (SOCIAL_LOGIN_ERROR_MESSAGES[socialError] ?? SOCIAL_LOGIN_FAILED_MESSAGE)
+        : ''),
+  );
 
-  const canSubmit = loginId.trim() !== '' && password !== '';
+  const loginMutation = useMutation({
+    mutationFn: login,
+    onSuccess: ({ accessToken, expiresIn }) => {
+      authStore.getState().startSession(accessToken, expiresIn);
+      router.replace('/');
+    },
+    onError: (error) => setErrorMessage(error.message),
+  });
+
+  const canSubmit = loginId.trim() !== '' && password !== '' && !loginMutation.isPending;
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSubmit) return;
     setErrorMessage('');
-    // TODO(API 연동): 로그인 요청 → 토큰 저장 → 광장으로 이동
+    loginMutation.mutate({ loginId: loginId.trim(), password });
   };
 
-  const handleKakaoLogin = () => {
-    // TODO(API 연동): 카카오 로그인
-  };
+  useEffect(clearLoginNotice, []);
+
+  useEffect(() => {
+    if (socialError) router.replace('/login');
+  }, [socialError, router]);
+
+  const handleKakaoLogin = () => window.location.assign(getKakaoLoginUrl());
 
   return (
     <section className="flex w-[480px] flex-col items-center gap-7 rounded-[20px] border-3 border-b-8 border-brown-dark bg-ivory p-10">
@@ -68,7 +100,7 @@ export default function LoginForm() {
         </div>
 
         <Button type="submit" variant="bank" size="empty" disabled={!canSubmit}>
-          로그인
+          {loginMutation.isPending ? '로그인 중' : '로그인'}
         </Button>
       </form>
 

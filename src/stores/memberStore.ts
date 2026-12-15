@@ -6,7 +6,6 @@ import { mockMemberAccount } from '../constants/member';
 import { createShopState, type ShopState } from './shopStore';
 
 interface MemberState extends ShopState {
-  nickname: string;
   savings: number;
   subscriptions: (MockBankSubscription & { requestId: string })[];
   hydrated: boolean;
@@ -39,7 +38,6 @@ export const createMemberStore = (storage?: StateStorage) => {
         const shop = createShopState(set, get, api);
         return {
           ...shop,
-          nickname: mockMemberAccount.nickname,
           savings: mockMemberAccount.savings,
           subscriptions: [],
           hydrated: false,
@@ -94,4 +92,9 @@ export const memberStore = createMemberStore();
 let hydration: Promise<void> | undefined;
 export function hydrateMemberStore() {
   return (hydration ??= Promise.resolve(memberStore.persist.rehydrate()));
+}
+
+export async function resetMemberStore() {
+  await hydrateMemberStore();
+  memberStore.setState({ ...memberStore.getInitialState(), hydrated: true });
 }

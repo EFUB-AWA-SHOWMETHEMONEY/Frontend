@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { auctionStore } from '@/stores/auctionStore';
-import { memberStore } from '@/stores/memberStore';
 import { MOCK_AUCTION_MEMBER_ID } from '@/constants/auctionMock';
 import { buttonStyles } from '@/components/common/Button';
 import AuctionRoom from './AuctionRoom';
@@ -32,7 +31,7 @@ export default function AuctionDetailContainer({ auctionId }: { auctionId: strin
     auctionStore,
     (state) => state.getRoomData(auctionId, MOCK_AUCTION_MEMBER_ID)?.result,
   );
-  const nickname = useStore(memberStore, (member) => member.nickname);
+  const nickname = '?';
   if (!ready) return <AuctionRoomLoading />;
   if (!auction) {
     return (

@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes } from 'react';
 
 const VARIANTS = {
   bank: 'bg-yellow text-brown-dark',
+  danger: 'bg-red text-white',
   primary: 'bg-coral text-white',
   secondary: 'bg-ivory text-brown-dark',
   selected: 'bg-brown-dark text-white',
