@@ -48,11 +48,11 @@ export default function AuctionApiList() {
           readyStartTime: koreanDateTime(new Date(input.startTime)),
         }),
       );
-      if (!result) return '?? ??? ??? ???. ??? ??? ? ?? ??? ???.';
+      if (!result) return '생성 결과를 확인해 주세요. 목록을 조회한 뒤 다시 시도해 주세요.';
       setCreating(false);
       setFilter('ALL');
       setPage(1);
-      setNotice({ message: '??? ??????.', sequence: Date.now() });
+      setNotice({ message: '경매가 생성되었어요.', sequence: Date.now() });
       return null;
     } catch (error) {
       return financeError(error);
@@ -83,8 +83,8 @@ export default function AuctionApiList() {
               ? financeError(list.error)
               : inventory.error
                 ? financeError(inventory.error)
-                : '???? ??')}{' '}
-          {list.isError && <button onClick={() => void list.refetch()}>?? ??</button>}
+                : '불러오는 중…')}{' '}
+          {list.isError && <button onClick={() => void list.refetch()}>다시 조회</button>}
         </div>
       )}
       {creating && (

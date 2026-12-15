@@ -80,7 +80,7 @@ export default function AuctionRoomChat({
       setDraft('');
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '?? ??? ?????.');
+      setError(cause instanceof Error ? cause.message : '채팅 전송에 실패했어요.');
     } finally {
       sending.current = false;
     }

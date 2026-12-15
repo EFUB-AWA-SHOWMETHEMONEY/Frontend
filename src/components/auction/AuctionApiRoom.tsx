@@ -84,7 +84,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           validMoney(e.finalPrice);
         const unsold = e.status === 'FAILED' && e.winnerId === null;
         if (!sold && !unsold) {
-          setError('?? ??? ??? ??? ? ???. ??? ??? ???? ????.');
+          setError('종료 이벤트 계약을 확인할 수 없어요. 결과를 임의로 확정하지 않습니다.');
           setReady(false);
           return;
         }
@@ -204,7 +204,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         const item = await fetchItem(snapshot.auctionItem.itemId, controller.signal);
         if (disposed) return;
         if (!validMoney(info.startPrice) || !Array.isArray(snapshot.participants))
-          throw new Error('?? ?? ??? ??? ???.');
+          throw new Error('경매 응답 형식을 확인해 주세요.');
         const deadline =
           highest?.commitDeadline ??
           info.commitDeadline ??
@@ -268,7 +268,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
       }
     }
     const timeout = setTimeout(() => {
-      if (!disposed && !initialized) setError('?? ?? ???? ?? ????. ?? ? WebSocket ??? ??? ???.');
+      if (!disposed && !initialized) setError('입장 확인 이벤트를 받지 못했어요. 연결 및 WebSocket 계약을 확인해 주세요.');
     }, 15000);
     void auctionApi
       .join(id, controller.signal)
@@ -281,7 +281,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           if (!initialized) {
             events.push(event);
             if (events.length > 500) {
-              fail(new Error('???? ?? ???. ?? ??? ???.'));
+              fail(new Error('이벤트가 너무 많아요. 다시 연결해 주세요.'));
               return;
             }
             if (event.type === 'user_joined' && event.memberId === memberId) void initialize(info);
@@ -299,13 +299,13 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
   }, [client, connected, id, memberId, attempt, queryClient]);
 
   async function submit(amount: number) {
-    if (bidLock.current) throw new Error('?? ?? ????.');
-    if (!memberId || !room || !ready || !connected) throw new Error('?? ??? ??? ???.');
+    if (bidLock.current) throw new Error('입찰 처리 중이에요.');
+    if (!memberId || !room || !ready || !connected) throw new Error('경매 연결을 확인해 주세요.');
     bidLock.current = true;
     try {
       if (room.auction.type === 'PUBLIC') {
         if (room.auction.highestBidderId === String(memberId))
-          throw new Error('?? ?? ???? ?? ??? ? ???.');
+          throw new Error('현재 최고 입찰자는 다시 입찰할 수 없어요.');
         const bid = await auctionApi.bid(id, amount);
         setRoom((old) =>
           old
@@ -324,7 +324,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         setHighestName(member.data?.nickname ?? null);
       } else {
         const previous = readCommit(memberId, id);
-        if (previous.pending) throw new Error('?? ?? ??? ?????. ?? ??? ???? ?? ??? ????.');
+        if (previous.pending) throw new Error('이전 입찰 응답이 불확실해요. 저장 자료를 보존하고 서버 확인이 필요해요.');
         const pending = await makePrivateCommit(amount);
         saveCommit(memberId, id, { ...previous, pending });
         try {
@@ -365,15 +365,15 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
     if (!memberId) return;
     const outcome = await mutation.run(async () => {
       const vault = readCommit(memberId, id);
-      if (vault.pending || !vault.active) throw new Error('??? ?? ??? ??? ? ???. ?? ??? ????.');
+      if (vault.pending || !vault.active) throw new Error('공개할 입찰 자료를 확정할 수 없어요. 서버 확인이 필요해요.');
       if (vault.active.state === 'revealed' || vault.active.state === 'revealing')
-        throw new Error('?? ??? ?? ????. ?? ???? ????.');
+        throw new Error('공개 요청을 이미 보냈어요. 중복 전송하지 않습니다.');
       saveCommit(memberId, id, { ...vault, active: { ...vault.active, state: 'revealing' } });
       const result = await auctionApi.reveal(id, vault.active.amount, vault.active.salt);
       saveCommit(memberId, id, { ...vault, active: { ...vault.active, state: 'revealed' } });
       return result;
     });
-    if (outcome) setRevealNotice('?? ??? ?????. ?? ??? ??? ???.');
+    if (outcome) setRevealNotice('입찰 금액을 공개했어요. 서버 정산을 기다려 주세요.');
   }
   async function leave() {
     if (roomRef.current?.result) {
@@ -397,7 +397,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
   const status =
     error ||
     mutation.error ||
-    (!connected ? '??? ??? ???? ????.' : !ready ? '?? ??? ???? ????.' : '');
+    (!connected ? '실시간 연결을 기다리는 중이에요.' : !ready ? '경매 입장을 확인하는 중이에요.' : '');
   return (
     <>
       {room && (
@@ -413,7 +413,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             leave,
             chatReady: ready && connected && Boolean(chatDestination),
             send: (content) => {
-              if (!client?.connected || !chatDestination) throw new Error('?? ?? ??? ???? ????.');
+              if (!client?.connected || !chatDestination) throw new Error('채팅 전송 경로가 설정되지 않았어요.');
               client.publish({ destination: chatDestination, body: JSON.stringify({ content }) });
             },
             winnerName: participants.find((p) => String(p.memberId) === room.result?.winnerId)
@@ -433,14 +433,14 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
               setAttempt((n) => n + 1);
             }}
           >
-            ?? ??
+            다시 연결
           </button>{' '}
-          <Link href="/auction">??</Link>
+          <Link href="/auction">목록</Link>
         </div>
       )}
       {join?.type === 'PRIVATE' && room && !room.result && (
         <div className="absolute top-[370px] left-[1527px] w-[326px] rounded-xl bg-ivory p-4 text-lg">
-          <p>{revealNotice || '?? ?? ? ???? ?????. ???? ? ?????? ??? ??? ??????.'}</p>
+          <p>{revealNotice || '커밋 마감 후 자동으로 공개합니다. 마감까지 이 브라우저에서 로그인 상태를 유지해주세요.'}</p>
           <button
             disabled={
               mutation.pending ||
@@ -451,11 +451,11 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             }
             onClick={() => void reveal()}
           >
-            ?? ?? ??
+            입찰 금액 공개
           </button>
         </div>
       )}
-      {room && <p className="sr-only">???: {participants.map((p) => p.nickname).join(', ')}</p>}
+      {room && <p className="sr-only">참가자: {participants.map((p) => p.nickname).join(', ')}</p>}
     </>
   );
 }

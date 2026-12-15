@@ -7,17 +7,17 @@ export function validMoney(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 export function requireMoney(value: unknown): number {
-  if (!validMoney(value)) throw new Error('?? ?? ??? ??? ? ???.');
+  if (!validMoney(value)) throw new Error('서버 금액 응답을 확인할 수 없어요.');
   return value;
 }
 export function requireId(value: number): number {
-  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('??? ?????.');
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('잘못된 식별자예요.');
   return value;
 }
 export function financeError(error: unknown): string {
   if (error instanceof ApiError && (error.status === 0 || error.status >= 500))
-    return '?? ??? ??? ? ???. ??? ??? ?? ??? ? ?? ??? ???.';
-  return error instanceof Error ? error.message : '??? ?????.';
+    return '처리 결과를 확인할 수 없어요. 잔액과 내역을 새로 조회한 뒤 다시 시도해 주세요.';
+  return error instanceof Error ? error.message : '요청에 실패했어요.';
 }
 export async function refreshFinance(client: QueryClient) {
   await Promise.all([
