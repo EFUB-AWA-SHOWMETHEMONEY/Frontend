@@ -9,8 +9,10 @@ import { auctionApi, type AuctionJoin, type AuctionParticipant } from '@/api/auc
 import { revealSavedCommit, submitPrivateCommit } from '@/api/privateAuction';
 import { auctionSocket } from '@/api/auctionSocket';
 import { fetchItem } from '@/api/item';
+import { getSpecies } from '@/utils/character';
 import { financeError, refreshFinance, serverTime, validMoney } from '@/api/finance';
 import { useMyInfo } from '@/hooks/useMyInfo';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { useMyMoney } from '@/hooks/useMyMoney';
 import { useFinanceMutation } from '@/hooks/useFinanceMutation';
 import { readCommit } from '@/utils/privateBid';
@@ -22,6 +24,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
   const id = Number(auctionId),
     socket = useContext(StompContext),
     member = useMyInfo(),
+    viewerCharacter = useMyCharacter(),
     money = useMyMoney();
   const router = useRouter(),
     queryClient = useQueryClient(),
@@ -391,6 +394,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           room={room}
           viewerId={String(memberId)}
           nickname={member.data?.nickname ?? ''}
+          viewerCharacter={viewerCharacter}
           remote={{
             balance: money.data?.money ?? 0,
             ready: ready && connected && money.isSuccess && !mutation.pending,
@@ -406,6 +410,13 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
                 body: auctionSocket.chatBody(content),
               });
             },
+            // Species is not in the participant API: shared memberId rule. Items need itemCode.
+            participants: participants.map((p) => ({
+              id: String(p.memberId),
+              nickname: p.nickname,
+              species: getSpecies(p.memberId),
+              item: null,
+            })),
             winnerName: participants.find((p) => String(p.memberId) === room.result?.winnerId)
               ?.nickname,
           }}

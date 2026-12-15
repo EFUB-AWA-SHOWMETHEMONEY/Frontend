@@ -15,13 +15,18 @@ import AuctionItemPanel from './AuctionItemPanel';
 import AuctionAuctioneer from './AuctionAuctioneer';
 import AuctionRoomTimer from './AuctionRoomTimer';
 import AuctionRoomChat from './AuctionRoomChat';
+import AuctionSeats from './AuctionSeats';
+import { mockSeatParticipants, type SeatedParticipant } from '@/utils/auctionSeats';
+import type { CharacterItemKey, Species } from '@/constants/character';
 
 export default function AuctionRoom({
   room,
   viewerId,
   nickname,
   remote,
+  viewerCharacter,
 }: {
+  viewerCharacter?: { species: Species; item: CharacterItemKey | null };
   remote?: {
     balance: number;
     ready: boolean;
@@ -31,6 +36,7 @@ export default function AuctionRoom({
     leave: () => Promise<void>;
     send: (content: string) => void;
     chatReady: boolean;
+    participants: SeatedParticipant[];
   };
   room: MockAuctionRoomData;
   viewerId: string;
@@ -59,6 +65,11 @@ export default function AuctionRoom({
         : '참가자'
       : null;
   const ownBid = room.bids.findLast((bid) => bid.bidderId === viewerId);
+  const seated = (
+    remote
+      ? remote.participants
+      : mockSeatParticipants(auction.participantCount, viewerId, nickname)
+  ).map((p) => (p.id === viewerId ? { ...p, ...viewerCharacter, nickname: '내 캐릭터' } : p));
   return (
     <section
       className="absolute inset-0 text-[#1c1b1f]"
@@ -69,6 +80,7 @@ export default function AuctionRoom({
         className="pointer-events-none absolute inset-0 -z-10 bg-[url('/assets/auction/room-scene.png')] bg-cover bg-center [image-rendering:pixelated]"
         aria-hidden="true"
       />
+      <AuctionSeats participants={seated} />
       <div className="sr-only">
         <span>
           {isPrivate ? 'Private' : 'Public'} ·{' '}
@@ -110,6 +122,30 @@ export default function AuctionRoom({
           </Button>
         </div>
       )}
+      {!remote &&
+        process.env.NODE_ENV === 'development' &&
+        auction.status === 'IN_PROGRESS' &&
+        !isPrivate && (
+          <button
+            type="button"
+            className="absolute top-[405px] left-[1527px] h-[56px] w-[326px] cursor-pointer rounded-2xl bg-ivory text-xl"
+            onClick={() =>
+              auctionStore.getState().submitBid(
+                {
+                  auctionId: auction.id,
+                  bidderId: 'mock-rival',
+                  requestId: crypto.randomUUID(),
+                  value: String(
+                    auction.highestBid === null ? auction.startingPrice : auction.highestBid + 100,
+                  ),
+                },
+                () => ({ hydrated: true, balance: Number.MAX_SAFE_INTEGER }),
+              )
+            }
+          >
+            테스트용 · 다른 참가자 +100 입찰
+          </button>
+        )}
       {isPrivate ? (
         <section
           className="absolute top-[285px] left-[1527px] flex h-[67px] w-[326px] items-center justify-between rounded-[23px] border-[3px] border-[#1c1b1f] bg-ivory px-[37px]"

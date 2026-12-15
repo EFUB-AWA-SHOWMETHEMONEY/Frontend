@@ -10,6 +10,8 @@ import { auctionStore } from '@/stores/auctionStore';
 import { MOCK_AUCTION_MEMBER_ID } from '@/constants/auctionMock';
 import { buttonStyles } from '@/components/common/Button';
 import AuctionRoom from './AuctionRoom';
+import type { MockAuctionRoomData } from '@/types/auctionMock';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
 import AuctionRoomLoading from './AuctionRoomLoading';
 
 const subscribe = () => () => {};
@@ -49,11 +51,18 @@ export function MockAuctionDetailContainer({ auctionId }: { auctionId: string })
     );
   }
   return (
-    <AuctionRoom
+    <MockRoom
       room={{ auction, bids: bids ?? [], messages: [], result: result ?? null }}
-      viewerId={MOCK_AUCTION_MEMBER_ID}
       nickname={nickname}
     />
+  );
+}
+
+// Only a rendered room needs the member's character (React Query).
+function MockRoom(props: { room: MockAuctionRoomData; nickname: string }) {
+  const viewerCharacter = useMyCharacter();
+  return (
+    <AuctionRoom {...props} viewerId={MOCK_AUCTION_MEMBER_ID} viewerCharacter={viewerCharacter} />
   );
 }
 
