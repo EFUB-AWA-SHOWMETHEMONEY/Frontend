@@ -81,7 +81,7 @@ function tab(port: number, token: string, auctionId: number) {
   };
 }
 
-async function waitFor<T>(find: () => T | undefined, label: string, ms = 3000): Promise<T> {
+async function waitFor<T>(find: () => T | undefined, label: string, ms = 5000): Promise<T> {
   const end = Date.now() + ms;
   for (;;) {
     const found = find();
@@ -231,8 +231,9 @@ test('private room over STOMP: commit hides amounts, reveal, winner charged at c
     await apiA('POST', '/api/auctions/2/join');
     await tabA.connect();
     await tabB.connect();
-    await apiA('POST', '/api/dev/auctions/2/open?seconds=1');
-    await waitFor(() => of(tabA.events, EV.opened)[0], 'opened');
+    // Commit window wide enough for a loaded parallel test run; reveal waits for the server deadline.
+    await apiA('POST', '/api/dev/auctions/2/open?seconds=3');
+    const opened = await waitFor(() => of(tabA.events, EV.opened)[0], 'opened');
     const salt = randomBytes(16).toString('hex');
     const commitHash = createHash('sha256').update(`2000:${salt}`).digest('hex');
     assert.equal(
@@ -246,7 +247,7 @@ test('private room over STOMP: commit hides amounts, reveal, winner charged at c
       'commit publishes nothing to other participants',
     );
     assert.equal(moneys.get(A.memberId), 5000, 'nothing deducted at commit');
-    await new Promise((r) => setTimeout(r, 1100));
+    await new Promise((r) => setTimeout(r, Number(opened.commitDeadline) - Date.now() + 50));
     const reveal = await apiA('POST', '/api/auctions/2/private/bids/reveal', {
       amount: 2000,
       salt,
