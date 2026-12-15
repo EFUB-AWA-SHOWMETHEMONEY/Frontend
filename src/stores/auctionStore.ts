@@ -27,6 +27,7 @@ import {
 } from '../utils/auctionPolicy';
 import { validateAuctionBid } from '../utils/auctionBid';
 import { validAuctionChat } from '../utils/auctionChat';
+import { memberStore } from './memberStore';
 
 type CreationMember = Parameters<typeof createMockAuction>[1];
 type CreationResult = { ok: true; auction: MockAuction } | { ok: false; error: string };
@@ -69,7 +70,15 @@ function extendSummary(
  * Use the singleton below across client routes; never create a store in the list component.
  * The injectable clock keeps tests deterministic and historic fixtures off the wall clock.
  */
-export function createAuctionStore(realNow: () => Date = () => new Date()) {
+/** Coin ledger of the single local mock member (`memberId`). Optional so pure tests stay ledger-free. */
+export interface AuctionLedger {
+  memberId: string;
+  holdAuctionBid: (auctionId: string, amount: number) => boolean;
+  releaseAuctionHold: (auctionId: string) => void;
+  settleAuctionWin: (auctionId: string, amount: number, type: 'PUBLIC' | 'PRIVATE') => boolean;
+}
+
+export function createAuctionStore(realNow: () => Date = () => new Date(), ledger?: AuctionLedger) {
   const realAnchor = realNow().getTime();
   const demoAnchor = Date.parse(MOCK_AUCTION_CLOCK_START);
   let nextAuctionId = 1;
@@ -77,6 +86,24 @@ export function createAuctionStore(realNow: () => Date = () => new Date()) {
   const acceptedRequests = new Set<string>();
   const acceptedChatRequests = new Set<string>();
   let nextMessageId = 1;
+
+  // Private (2026-11-23): only the winner pays, at close; if they cannot, the next candidate wins.
+  function settle(
+    auction: MockAuction,
+    result: MockAuctionResult,
+    bids: readonly MockAuctionBid[],
+  ): MockAuctionResult {
+    if (!ledger) return result;
+    if (result.status !== 'SOLD' || result.winnerId !== ledger.memberId) {
+      ledger.releaseAuctionHold(auction.id);
+      return result;
+    }
+    if (ledger.settleAuctionWin(auction.id, result.winningAmount!, auction.type)) return result;
+    return resolveAuctionResult(
+      auction,
+      bids.filter((b) => b.auctionId !== auction.id || b.bidderId !== ledger.memberId),
+    );
+  }
 
   return createStore<AuctionState>()((set, get) => ({
     auctions: auctionFixtures.map((summary) =>
@@ -96,7 +123,7 @@ export function createAuctionStore(realNow: () => Date = () => new Date()) {
       const ids = new Set(expired.map((a) => a.id));
       const results = expired
         .filter((a) => !state.results.some((r) => r.auctionId === a.id))
-        .map((a) => resolveAuctionResult(a, state.bids));
+        .map((a) => settle(a, resolveAuctionResult(a, state.bids), state.bids));
       set({
         auctions: state.auctions.map((a) =>
           ids.has(a.id) ? { ...a, status: 'ENDED', canEnter: false, version: a.version + 1 } : a,
@@ -169,6 +196,16 @@ export function createAuctionStore(realNow: () => Date = () => new Date()) {
       const now = get().getAuctionNow(input.auctionId) ?? realNow();
       const validation = validateAuctionBid(auction, input.value, member, now);
       if (!validation.ok) return validation;
+      // Public: coins move at bid time; an outbid local member is refunded immediately.
+      if (ledger && auction!.type === 'PUBLIC') {
+        if (
+          input.bidderId === ledger.memberId &&
+          !ledger.holdAuctionBid(input.auctionId, validation.amount)
+        )
+          return { ok: false, code: 'BALANCE', message: '보유 화폐가 부족해요!' };
+        if (input.bidderId !== ledger.memberId && auction!.highestBidderId === ledger.memberId)
+          ledger.releaseAuctionHold(input.auctionId);
+      }
       let bidId: string;
       do {
         bidId = `mock-bid-${nextBidId++}`;
@@ -241,4 +278,9 @@ export function createAuctionStore(realNow: () => Date = () => new Date()) {
   }));
 }
 
-export const auctionStore = createAuctionStore();
+export const auctionStore = createAuctionStore(undefined, {
+  memberId: MOCK_AUCTION_MEMBER_ID,
+  holdAuctionBid: (id, amount) => memberStore.getState().holdAuctionBid(id, amount),
+  releaseAuctionHold: (id) => memberStore.getState().releaseAuctionHold(id),
+  settleAuctionWin: (id, amount, type) => memberStore.getState().settleAuctionWin(id, amount, type),
+});
