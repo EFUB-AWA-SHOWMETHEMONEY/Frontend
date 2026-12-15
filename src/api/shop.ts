@@ -1,4 +1,4 @@
-import { api } from './client';
+import { financeApi as api, checked, validMoney } from './finance';
 import { requireId, requireMoney } from './finance';
 export interface ShopItem {
   itemId: number;
@@ -23,5 +23,12 @@ export const shopApi = {
     data.itemList.forEach((item) => requireMoney(item.price));
     return data;
   },
-  purchase: (id: number) => api.post<ShopPurchase>(`/api/shop/items/${requireId(id)}/purchase`),
+  purchase: (id: number) =>
+    checked(
+      api.post<ShopPurchase>(`/api/shop/items/${requireId(id)}/purchase`),
+      (d) =>
+        validMoney(d.money) &&
+        Number.isSafeInteger(d.memberId) &&
+        Number.isSafeInteger(d.inventoryId),
+    ),
 };

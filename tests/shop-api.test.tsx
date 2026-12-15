@@ -55,6 +55,8 @@ test('item detail normalizes documented string price, rejects unsafe amount', as
   });
   try {
     assert.equal((await fetchItem(1)).price, 500);
+    price = '';
+    await assert.rejects(fetchItem(1));
     price = '9007199254740993';
     await assert.rejects(fetchItem(1));
   } finally {

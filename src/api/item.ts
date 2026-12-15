@@ -1,4 +1,4 @@
-import { api } from './client';
+import { financeApi as api } from './finance';
 import { requireId, requireMoney } from './finance';
 export interface ItemDetail {
   itemId: number;
@@ -14,6 +14,8 @@ export async function fetchItem(id: number, signal?: AbortSignal): Promise<ItemD
   const item = await api.get<ItemDetail>(`/api/items/${requireId(id)}`, { signal });
   return {
     ...item,
-    price: requireMoney(typeof item.price === 'string' ? Number(item.price) : item.price),
+    price: requireMoney(
+      typeof item.price === 'string' && /^\d+$/.test(item.price) ? Number(item.price) : item.price,
+    ),
   };
 }
