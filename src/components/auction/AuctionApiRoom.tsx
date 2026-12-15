@@ -9,6 +9,7 @@ import { auctionApi, type AuctionJoin, type AuctionParticipant } from '@/api/auc
 import { revealSavedCommit, submitPrivateCommit } from '@/api/privateAuction';
 import { auctionSocket } from '@/api/auctionSocket';
 import { fetchItem } from '@/api/item';
+import { catalogItemImage, shopItemsQuery } from '@/api/shop';
 import { getSpecies } from '@/utils/character';
 import { financeError, refreshFinance, serverTime, validMoney } from '@/api/finance';
 import { useMyInfo } from '@/hooks/useMyInfo';
@@ -205,7 +206,10 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             ? auctionApi.highest(id, controller.signal)
             : Promise.resolve(null),
         ]);
-        const item = await fetchItem(snapshot.auctionItem.itemId, controller.signal);
+        const [item, catalog] = await Promise.all([
+          fetchItem(snapshot.auctionItem.itemId, controller.signal),
+          queryClient.fetchQuery(shopItemsQuery).catch(() => null),
+        ]);
         if (disposed) return;
         if (!validMoney(info.startPrice) || !Array.isArray(snapshot.participants))
           throw new Error('경매 응답 형식을 확인해 주세요.');
@@ -223,7 +227,9 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             id: String(id),
             itemId: String(item.itemId),
             itemName: item.name,
-            itemImage: item.imageUrl || '/assets/ui/coin.svg',
+            itemImage: catalogItemImage(item.imageUrl, catalog?.itemList, {
+              itemId: item.itemId,
+            }),
             type: info.type,
             startingPrice: info.startPrice,
             startTime: new Date(serverTime(info.readyStartTime)).toISOString(),

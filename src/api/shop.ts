@@ -1,5 +1,6 @@
 import { financeApi as api, checked, validMoney } from './finance';
 import { requireId, requireMoney } from './finance';
+import { PIXELATED_ITEM_DIR } from '@/constants/character';
 export interface ShopItem {
   itemId: number;
   itemCode: string;
@@ -32,3 +33,20 @@ export const shopApi = {
         Number.isSafeInteger(d.inventoryId),
     ),
 };
+export const shopItemsQuery = {
+  queryKey: ['shop', 'items'],
+  queryFn: ({ signal }: { signal?: AbortSignal }) => shopApi.items(signal),
+  staleTime: 30000,
+};
+// 경매 응답에는 itemCode가 없어 상점 목록으로 찾아 로컬 에셋을 쓴다.
+export function catalogItemImage(
+  imageUrl: string | null | undefined,
+  catalog: ShopItem[] | undefined,
+  match: { itemId?: number; name?: string },
+) {
+  if (imageUrl) return imageUrl;
+  const item = catalog?.find((i) =>
+    match.itemId !== undefined ? i.itemId === match.itemId : i.name === match.name,
+  );
+  return item ? `${PIXELATED_ITEM_DIR}/${item.itemCode}.svg` : '/assets/ui/coin.svg';
+}

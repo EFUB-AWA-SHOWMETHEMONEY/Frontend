@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { shopApi, type ShopItem } from '@/api/shop';
+import { shopApi, shopItemsQuery, type ShopItem } from '@/api/shop';
 import { fetchItem } from '@/api/item';
 import { financeError, validMoney } from '@/api/finance';
 import { useMyMoney } from '@/hooks/useMyMoney';
@@ -26,11 +26,7 @@ export default function ShopApiMain() {
   const [detailError, setDetailError] = useState(''),
     [loadingDetail, setLoadingDetail] = useState(false),
     detailLock = useRef(false);
-  const items = useQuery({
-    queryKey: ['shop', 'items'],
-    queryFn: ({ signal }) => shopApi.items(signal),
-    staleTime: 30000,
-  });
+  const items = useQuery(shopItemsQuery);
   const error =
     detailError ||
     mutation.error ||

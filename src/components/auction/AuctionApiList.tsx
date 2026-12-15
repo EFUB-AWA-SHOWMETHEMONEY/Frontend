@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { auctionApi } from '@/api/auction';
+import { catalogItemImage, shopItemsQuery } from '@/api/shop';
 import { financeError, koreanDateTime, requireMoney, serverTime } from '@/api/finance';
 import { useFinanceMutation } from '@/hooks/useFinanceMutation';
 import { useInventory } from '@/hooks/useInventory';
@@ -20,6 +21,7 @@ export default function AuctionApiList() {
     queryFn: ({ signal }) => auctionApi.list(signal),
     refetchInterval: 15000,
   });
+  const catalog = useQuery(shopItemsQuery);
   const [filter, setFilter] = useState<AuctionType | 'ALL'>('ALL'),
     [page, setPage] = useState(1),
     [creating, setCreating] = useState(false);
@@ -36,7 +38,9 @@ export default function AuctionApiList() {
       id: String(a.auctionId),
       itemId: '',
       itemName: a.itemInfo.itemName,
-      itemImage: a.itemInfo.imageUrl || '/assets/ui/coin.svg',
+      itemImage: catalogItemImage(a.itemInfo.imageUrl, catalog.data?.itemList, {
+        name: a.itemInfo.itemName,
+      }),
       type: a.type,
       startingPrice: requireMoney(a.startPrice),
       startTime: new Date(serverTime(a.readyStartTime)).toISOString(),
