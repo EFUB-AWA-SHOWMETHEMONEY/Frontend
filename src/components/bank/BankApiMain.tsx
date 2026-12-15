@@ -46,7 +46,7 @@ export default function BankApiMain() {
         balance: money.data?.money ?? 0,
         savings: accounts.data ? activeSavings(accounts.data.bankAccounts) : null,
         ready: products.isSuccess && money.isSuccess,
-        pending: mutation.pending,
+        pending: mutation.pending || !money.isSuccess,
         error,
         loadProduct: async (id) => {
           try {

@@ -47,12 +47,12 @@ export function BankView({ remote }: { remote?: BankRemote }) {
         </h1>
         <div
           className="absolute top-[190px] right-[70px] flex items-center gap-5 text-[28px] leading-[35px] text-black"
-          aria-label={`저축액 ${savings?.toLocaleString('ko-KR') ?? '?'}`}
+          aria-label={`저축액 ${savings?.toLocaleString('ko-KR') ?? '—'}`}
         >
           <span className="bg-transparent text-white">저축액</span>
           <span className="relative isolate flex items-center gap-5 before:absolute before:-inset-x-3 before:-inset-y-1 before:-z-10 before:rounded-full before:bg-white">
             <Image src="/assets/ui/coin.svg" alt="" width={28} height={28} />
-            <span>{savings?.toLocaleString('ko-KR') ?? '?'}</span>
+            <span>{savings?.toLocaleString('ko-KR') ?? '—'}</span>
           </span>
         </div>
         {selectedProduct ? (
@@ -95,6 +95,9 @@ export function BankView({ remote }: { remote?: BankRemote }) {
                   {group.title}
                 </h2>
                 <ul className="mt-5 flex flex-col gap-5">
+                  {remote && remote.ready && group.products.length === 0 && (
+                    <li>가입할 수 있는 상품이 없어요.</li>
+                  )}
                   {group.products.map((product) => (
                     <li
                       key={product.id}

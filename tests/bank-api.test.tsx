@@ -46,7 +46,20 @@ test('bank subscription submits only deposit, no invented duration', async () =>
       status: 200,
       statusText: 'OK',
       headers: {},
-      data: { success: true, data: {} },
+      data: {
+        success: true,
+        data: {
+          bankAccountId: 1,
+          bankProductId: 1,
+          bankProductName: '예금',
+          startMoney: 1000,
+          expectedInterest: 34,
+          endDate: '2026-12-22T00:00:00',
+          status: 'ACTIVE',
+          memberId: 1,
+          money: 500,
+        },
+      },
     };
   };
   try {

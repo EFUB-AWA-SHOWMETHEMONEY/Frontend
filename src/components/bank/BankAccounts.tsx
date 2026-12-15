@@ -47,9 +47,9 @@ export default function BankAccounts({
                 onClick={() => setSelected(a.bankAccountId)}
                 className="block w-full rounded-xl border-2 border-brown-muted bg-cream p-4 text-left"
               >
-                <strong>{a.bankProductName}</strong> ? {a.status === 'ACTIVE' ? '진행 중' : '종료'}
+                <strong>{a.bankProductName}</strong> · {a.status === 'ACTIVE' ? '진행 중' : '종료'}
                 <p>
-                  원금 {a.startMoney.toLocaleString('ko-KR')} ? ??{' '}
+                  원금 {a.startMoney.toLocaleString('ko-KR')} · 이자{' '}
                   {a.expectedInterest.toLocaleString('ko-KR')}
                 </p>
                 <p>만기 {format(a.endDate)}</p>
