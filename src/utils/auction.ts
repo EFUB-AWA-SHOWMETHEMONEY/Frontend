@@ -23,9 +23,11 @@ export function millisecondsUntilAuctionBoundary(now: Date): number {
 
 export function auctionEntryLabel(auction: AuctionSummary): string {
   if (auction.canEnter) return '입장하기';
+  if (auction.beforeEntry) return '입장 대기';
   if (auction.status === 'ENDED') return '경매 종료';
   if (auction.status === 'IN_PROGRESS') return '진행 중';
-  if (auction.participantCount >= auction.participantCapacity) return '정원 마감';
+  if (!auction.countsUnknown && auction.participantCount >= auction.participantCapacity)
+    return '정원 마감';
   return '입장 마감';
 }
 

@@ -12,6 +12,7 @@ export interface AuctionSummary {
   /** ISO 8601 timestamp with an explicit timezone. */
   startTime: string;
   countsUnknown?: boolean;
+  beforeEntry?: boolean;
   participantCount: number;
   participantCapacity: number;
   status: AuctionStatus;

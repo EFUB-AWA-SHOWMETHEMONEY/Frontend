@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { auctionApi } from '@/api/auction';
@@ -24,20 +24,34 @@ export default function AuctionApiList() {
     [page, setPage] = useState(1),
     [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<{ message: string; sequence: number } | null>(null);
-  const auctions: AuctionSummary[] = (list.data?.auctions ?? []).map((a) => ({
-    id: String(a.auctionId),
-    itemId: '',
-    itemName: a.itemInfo.itemName,
-    itemImage: a.itemInfo.imageUrl || '/assets/ui/coin.svg',
-    type: a.type,
-    startingPrice: requireMoney(a.startPrice),
-    startTime: new Date(serverTime(a.readyStartTime)).toISOString(),
-    participantCount: 0,
-    participantCapacity: 0,
-    countsUnknown: true,
-    status: a.status === 'READY' ? 'SCHEDULED' : 'IN_PROGRESS',
-    canEnter: Boolean(member.data) && a.auctionOwner.memberId !== member.data?.memberId,
-  }));
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const auctions: AuctionSummary[] = (list.data?.auctions ?? []).map((a) => {
+    const beforeEntry = a.status === 'READY' && now < serverTime(a.readyStartTime);
+    const entryClosed = a.entryDeadline !== null && now >= serverTime(a.entryDeadline);
+    return {
+      id: String(a.auctionId),
+      itemId: '',
+      itemName: a.itemInfo.itemName,
+      itemImage: a.itemInfo.imageUrl || '/assets/ui/coin.svg',
+      type: a.type,
+      startingPrice: requireMoney(a.startPrice),
+      startTime: new Date(serverTime(a.readyStartTime)).toISOString(),
+      participantCount: 0,
+      participantCapacity: 0,
+      countsUnknown: true,
+      status: a.status === 'READY' ? 'SCHEDULED' : 'IN_PROGRESS',
+      beforeEntry,
+      canEnter:
+        Boolean(member.data) &&
+        a.auctionOwner.memberId !== member.data?.memberId &&
+        !beforeEntry &&
+        !entryClosed,
+    };
+  });
   async function create(input: CreateAuctionInput) {
     try {
       const result = await mutation.run(() =>
