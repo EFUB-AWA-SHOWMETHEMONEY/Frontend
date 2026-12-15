@@ -98,6 +98,34 @@
 ### 참가자 좌석 (프론트 가정)
 
 - 좌석 20개(7/7/6)는 `room-scene.png`의 의자 위치에서 측정했다(`src/utils/auctionSeats.ts`).
-- 좌석은 참가자 목록 순서대로 비어 있는 가장 낮은 번호의 좌석에 배정한다. 기존 참가자는 자리를 유지하고, 퇴장하면 자리를 비우며, 같은 memberId가 중복되면 한 번만 표시한다. 20명을 넘는 참가자는 표시하지 않는다.
-- 참가자 API에 종족·좌석 정보가 없다. 종족은 기존 공용 규칙 `getSpecies(memberId)`를 사용한다. 장착 아이템은 응답에 itemCode가 없어 본인만 표시한다(`useMyCharacter`). 캐릭터는 무대를 바라보는 뒷모습(`up`)이다.
+- 좌석은 미리 정한 분산 우선순위(`SEAT_PRIORITY`: 세 줄에 걸쳐 엇갈린 체크무늬 다음 빈자리, 아이템 패널 아래 앞줄은 마지막)에 따라 빈 좌석에 배정한다. 기존 참가자는 자리를 유지하고, 퇴장하면 자리를 비우며, 같은 memberId가 중복되면 한 번만 표시한다. 20명을 넘는 참가자는 표시하지 않는다.
+- 참가자 API에 종족·좌석 정보가 없다. 종족은 기존 공용 규칙 `getSpecies(memberId)`를 사용한다. 장착 아이템은 응답에 itemCode가 없어 본인만 표시한다(`useMyCharacter`). 캐릭터는 무대를 바라보는 뒷모습(`up`)이며, 앉은 자세를 위해 다리·발(프레임 아래 3줄)을 `clip-path`로 가리고 상체를 방석 위쪽에 얹는다. 모자는 프레임 위로 넘쳐도 표시된다.
 - 실제 모드는 참가자 스냅샷과 `user_joined`/`user_left` 이후의 재조회 결과를 사용한다. Mock 모드는 방의 참가 인원 수만큼 본인과 샘플 참가자를 표시한다.
+
+## 경매 WebSocket 계약 (가정 포함)
+
+모든 경로와 이벤트 이름은 `src/api/auctionSocket.ts` 한 곳에서 관리한다. payload 해석은 `src/utils/auctionEvents.ts`와 `AuctionApiRoom.tsx`의 이벤트 처리부에 모았다.
+
+| 구분             | 값                                                                      | 근거                                                                           |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 구독             | `/topic/auctions/{auctionId}`                                           | 2026-11-23 확정                                                                |
+| 채팅 송신        | `/app/auctions/{auctionId}/chat`, body `{text}`                         | **가정**(광장 규칙 참고). `NEXT_PUBLIC_AUCTION_CHAT_DESTINATION`으로 변경 가능 |
+| `user_joined`    | memberId, nickname, equippedItem, (participantCount), ts                | 확정 문서의 필드 언급. participantCount는 가정                                 |
+| `user_left`      | memberId, ts                                                            | 이름만 확정, 필드는 가정                                                       |
+| `auction_opened` | auctionType, commitDeadline, revealDeadline(epoch ms), ts               | 확정(필드명 📝 미확정). 수신하면 입장 API를 다시 조회해 상태·마감을 반영       |
+| `bid_accepted`   | bidderId, nickname, price(또는 currentPrice), newDeadline(epoch ms), ts | newDeadline 확정, 나머지는 가정                                                |
+| `auction_closed` | status SUCCESS/CLOSED/FAILED, winnerId, finalPrice, ts                  | 이름·status 확정, 필드는 가정                                                  |
+| `auction_chat`   | memberId, nickname, text(또는 content), ts                              | **가정**                                                                       |
+
+- 입장 순서(재연결 포함): 입장 API → 구독 → 본인 `user_joined` → 스냅샷(+ Public 최고 입찰) → 버퍼 적용(스냅샷 이후 이벤트만). 연결이 끊기면 구독을 해제하고 화면을 대기 상태로 두며, 재연결되면 같은 순서로 다시 동기화한다. 공용 `StompProvider`의 재연결(3초)과 토큰 재발급을 사용한다.
+- 참가자: 이벤트 payload로 명단을 즉시 갱신한다(memberId 기준 멱등). payload가 부족하면 스냅샷을 다시 조회하며, `snapshotAt`이 더 오래된 응답은 버린다. 좌석은 이 명단을 따른다.
+- 채팅은 `ts:memberId:text`로 중복 표시를 막는다. 전송 실패나 연결 끊김은 입력창 비활성과 오류 문구로 처리한다. 종료 후 입찰·채팅은 막는다.
+- 결과·잔액은 서버 이벤트만 따른다. `auction_closed` 계약이 맞지 않으면 결과를 확정하지 않는다.
+- 백엔드 확인 필요: 위 '가정' 항목들, 구독 거부 시 STOMP ERROR 프레임이 광장 구독까지 끊는지 여부, Private 리빌 단계 전환 이벤트 유무(현재는 입장 응답의 revealDeadline만 사용), 채팅 길이 제한.
+
+### 로컬 WebSocket 검증
+
+- 실제 WebSocket 테스트(`tests/auction-socket.test.tsx`): 목업 서버를 임의 포트로 띄우고 STOMP 클라이언트 두 개(서로 다른 회원)로 ws:// 프레임을 실제로 주고받는다. 입장·퇴장과 좌석, 중복 구독, 시작, 입찰과 밀림 반환, 채팅, 끊김과 재접속, 종료와 정산, 종료 후 채팅 차단, Private 커밋 비노출·리빌·마감 차감을 확인한다.
+- 상태 테스트(`auction-coins`, `auction-seats`, `auction-events`): 스토어와 순수 함수만 검증하며 네트워크를 쓰지 않는다.
+- 목업 서버 경매(`mock-server/auction.ts`, 명세 기반 최소 구현): 경매 1 = PUBLIC, 2 = PRIVATE(READY, 시작가 1000). 명세에 없는 개발용 제어 `POST /api/dev/auctions/{id}/open?seconds=60`, `/close`, `POST /api/dev/auctions/reset`을 둔다. 마감이 지나면 자동 종료하며, Public 30초 무입찰 조기 종료는 생략했다.
+- 브라우저에서 실시간 경매 확인(실제 API 모드 + 목업 서버): `.env.local`에서 `NEXT_PUBLIC_FINANCE_MODE`를 지우고 `npm run mock`과 `npm run dev`를 실행한다. 창 두 개(일반 창 + 시크릿 창)에서 `/login`으로 각각 `test`/`test1234`와 새로 가입한 계정으로 로그인한 뒤 `/auction/1`(Public) 또는 `/auction/2`(Private)에 입장한다. 시작과 종료는 curl로 dev 엔드포인트를 호출한다(Authorization: `Bearer` + URL 인코딩한 닉네임).
