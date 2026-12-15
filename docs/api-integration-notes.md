@@ -62,10 +62,20 @@
   - 알림: `GET /api/notifications`(unreadCount 배지), 읽음, 삭제, 알림 표시 ON/OFF. 화면 이동 시 목록을 다시 조회한다.
 - `backup/plaza-popups-local`은 Mock 데이터 기반의 광장 전용 구 구현이라 병합하지 않았다. 브랜치는 보존한다.
 - 잔액: Header는 `['members','me','money']`를 사용한다. `refreshFinance`의 `['members','me']` 무효화가 이 키를 포함하므로 경매·은행·상점 거래 후 함께 갱신된다. 경매 정산과 예금에서 서버가 생성하는 AUCTION/DEPOSIT 알림 배지도 갱신되도록 `refreshFinance`가 `['notifications']`를 무효화한다.
-- Mock 모드(`NEXT_PUBLIC_FINANCE_MODE=mock`)에서 경매·은행·상점 화면의 Header 잔액은 Mock 잔액이다. 프로필·알림은 Mock 모드와 무관하게 실제 API를 사용한다.
+- Mock 모드(`NEXT_PUBLIC_FINANCE_MODE=mock`)에서는 모든 화면(퀴즈 제외)의 Header 잔액이 경매·은행·상점과 같은 Mock 원장 잔액이다. 프로필·알림은 `NEXT_PUBLIC_API_URL`로 요청하며, 개발 환경 기본값은 로컬 목업 서버(`localhost:4000`)다.
 
 ### 백엔드 확인 필요
 
 1. 알림 응답에 `tradeId` 등 대상 식별자가 없어 알림 카드에서 거래 수락·거절(`PATCH /api/trades/{tradeId}`)을 연결할 수 없다. 현재 알림 카드에는 수락·거절 버튼을 두지 않는다(미지원). 백업 브랜치의 수락·거절 UI는 Mock 전용이었다.
 2. 알림 삭제가 개요 문서에는 `DELETE /notifications/{id}`로 되어 있지만, 상세 명세와 현재 구현은 `PATCH /api/notifications/{id}/delete`다. 상세 명세를 따른다.
 3. 알림 실시간 푸시 채널이 명세에 없다. 화면 이동과 거래 후 재조회로 갱신한다.
+
+## 개발 전용 Mock 환경 (백엔드·실제 로그인 없이 화면 확인)
+
+- 구성: 기존 팀 목업 서버(`npm run mock`, 인증·회원·알림·인벤토리·출석·광장 STOMP) + 기존 경매·은행·상점 로컬 Mock(`NEXT_PUBLIC_FINANCE_MODE=mock`).
+- 목업 서버는 시작할 때마다 테스트 회원을 만든다: 아이디 `test` / 비밀번호 `test1234`, 닉네임 `모아테스터`, 이름 `김모아`, 만 12세.
+- 자동 로그인: `NODE_ENV !== 'production'`이면서 `NEXT_PUBLIC_FINANCE_MODE=mock`이고, API 주소가 `http://localhost` 또는 `127.0.0.1`일 때만 `AuthGuard`가 로그인 화면으로 보내는 대신 목업 서버에 테스트 회원으로 로그인한다. 실패하면 기존처럼 `/login`으로 이동한다. production 번들에서는 이 분기와 계정 상수가 제거된다(`DEV_MOCK_LOGIN = null`). 가짜 JWT를 만들지 않고, 토큰은 목업 서버가 발급한다.
+- 로그아웃하면 바로 다시 자동 로그인된다. 로그인 화면을 확인하려면 Mock 모드를 끈다. 탈퇴는 목업 서버 메모리에서만 삭제되며, 목업 서버를 재시작하면 테스트 회원이 복구된다.
+- 개발 전용 값: `NEXT_PUBLIC_MOCK_BALANCE`(Mock 원장 초기 잔액, 기본 1000), `NEXT_PUBLIC_MOCK_AUCTION_SECONDS`(데모 경매 진행 시간, 기본 300초). 방 안의 '시작 후 5분' 안내 문구는 고정 문구다.
+- 한계: Mock 원장(경매·은행·상점)과 목업 서버(마이홈 인벤토리·출석 보상)는 서로 다른 저장소다. 상점 구매 아이템은 마이홈에 나타나지 않는다. 경매 Mock은 낙찰 후 정산·아이템 이전을 하지 않는다(기존 설계).
+- 초기화: Mock 원장은 브라우저 localStorage의 `moamoa-member-mock-v1`을 삭제한 뒤 새로고침한다. 경매 Mock은 새로고침하면 초기화된다. 목업 서버(회원·알림)는 재시작하면 초기화된다.
