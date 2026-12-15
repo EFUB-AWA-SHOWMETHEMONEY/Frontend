@@ -15,34 +15,61 @@ import AuctionItemPanel from './AuctionItemPanel';
 import AuctionAuctioneer from './AuctionAuctioneer';
 import AuctionRoomTimer from './AuctionRoomTimer';
 import AuctionRoomChat from './AuctionRoomChat';
+import AuctionSeats from './AuctionSeats';
+import { mockSeatParticipants, type SeatedParticipant } from '@/utils/auctionSeats';
+import type { CharacterItemKey, Species } from '@/constants/character';
 
 export default function AuctionRoom({
   room,
   viewerId,
   nickname,
+  remote,
+  viewerCharacter,
 }: {
+  viewerCharacter?: { species: Species; item: CharacterItemKey | null };
+  remote?: {
+    balance: number;
+    ready: boolean;
+    highestName: string | null;
+    winnerName?: string;
+    submit: (amount: number) => Promise<void>;
+    leave: () => Promise<void>;
+    send: (content: string) => void;
+    chatReady: boolean;
+    participants: SeatedParticipant[];
+  };
   room: MockAuctionRoomData;
   viewerId: string;
   nickname: string;
 }) {
   const [notice, setNotice] = useState(0);
-  useAuctionLifecycle();
+  useAuctionLifecycle(!remote);
   const { auction } = room;
   const [bidOpen, setBidOpen] = useState(false);
-  const now = useAuctionClock(auction.id);
-  const canBid = bidWindowOpen(auction, now);
+  const now = useAuctionClock(auction.id, Boolean(remote));
+  const canBid =
+    bidWindowOpen(auction, now) &&
+    (!remote ||
+      (remote.ready && (auction.type !== 'PUBLIC' || auction.highestBidderId !== viewerId)));
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(0), 3000);
     return () => window.clearTimeout(timer);
   }, [notice]);
   const isPrivate = auction.type === 'PRIVATE';
-  const highestBidderName = auction.highestBidderId
-    ? auction.highestBidderId === viewerId
-      ? nickname
-      : '참가자'
-    : null;
+  const highestBidderName = remote
+    ? remote.highestName
+    : auction.highestBidderId
+      ? auction.highestBidderId === viewerId
+        ? nickname
+        : '참가자'
+      : null;
   const ownBid = room.bids.findLast((bid) => bid.bidderId === viewerId);
+  const seated = (
+    remote
+      ? remote.participants
+      : mockSeatParticipants(auction.participantCount, viewerId, nickname)
+  ).map((p) => (p.id === viewerId ? { ...p, ...viewerCharacter, nickname: '내 캐릭터' } : p));
   return (
     <section
       className="absolute inset-0 text-[#1c1b1f]"
@@ -53,6 +80,7 @@ export default function AuctionRoom({
         className="pointer-events-none absolute inset-0 -z-10 bg-[url('/assets/auction/room-scene.png')] bg-cover bg-center [image-rendering:pixelated]"
         aria-hidden="true"
       />
+      <AuctionSeats participants={seated} />
       <div className="sr-only">
         <span>
           {isPrivate ? 'Private' : 'Public'} ·{' '}
@@ -86,7 +114,7 @@ export default function AuctionRoom({
       <AuctionItemPanel auction={auction} highestBidderName={highestBidderName} />
       <AuctionAuctioneer auction={auction} hasOwnBid={Boolean(ownBid)} />
       <AuctionRoomTimer auction={auction} now={now} />
-      {process.env.NODE_ENV === 'development' && auction.status === 'SCHEDULED' && (
+      {!remote && process.env.NODE_ENV === 'development' && auction.status === 'SCHEDULED' && (
         <div className="absolute top-[420px] left-[1527px] w-[326px] rounded-2xl bg-ivory p-4 text-center">
           <p className="mb-3 text-xl">테스트용 · 시작 후 5분</p>
           <Button onClick={() => auctionStore.getState().startDemoAuction(auction.id)}>
@@ -94,6 +122,30 @@ export default function AuctionRoom({
           </Button>
         </div>
       )}
+      {!remote &&
+        process.env.NODE_ENV === 'development' &&
+        auction.status === 'IN_PROGRESS' &&
+        !isPrivate && (
+          <button
+            type="button"
+            className="absolute top-[405px] left-[1527px] h-[56px] w-[326px] cursor-pointer rounded-2xl bg-ivory text-xl"
+            onClick={() =>
+              auctionStore.getState().submitBid(
+                {
+                  auctionId: auction.id,
+                  bidderId: 'mock-rival',
+                  requestId: crypto.randomUUID(),
+                  value: String(
+                    auction.highestBid === null ? auction.startingPrice : auction.highestBid + 100,
+                  ),
+                },
+                () => ({ hydrated: true, balance: Number.MAX_SAFE_INTEGER }),
+              )
+            }
+          >
+            테스트용 · 다른 참가자 +100 입찰
+          </button>
+        )}
       {isPrivate ? (
         <section
           className="absolute top-[285px] left-[1527px] flex h-[67px] w-[326px] items-center justify-between rounded-[23px] border-[3px] border-[#1c1b1f] bg-ivory px-[37px]"
@@ -110,7 +162,7 @@ export default function AuctionRoom({
           <p className="mb-[10px] text-xl leading-[25px] text-brown-muted">최고 입찰자</p>
           <div className="flex items-center gap-3 text-[28px] leading-[35px]">
             {highestBidderName && auction.highestBidderId === viewerId && (
-              <Image src="/assets/ui/avatar-tiger.svg" alt="" width={48} height={48} />
+              <Image src="/assets/profile/tiger.png" alt="" width={48} height={48} />
             )}
             <span className="truncate" title={highestBidderName ?? undefined}>
               {highestBidderName ?? '아직 입찰 없음'}
@@ -121,12 +173,22 @@ export default function AuctionRoom({
       <AuctionRoomChat
         key={auction.id}
         auctionId={auction.id}
+        messages={remote ? room.messages : undefined}
+        remote={remote ? { send: remote.send, ready: remote.chatReady } : undefined}
         ended={auction.status === 'ENDED' || room.result !== null}
         blocked={bidOpen || room.result !== null}
       />
       <div className="absolute top-[976px] left-[1370px] flex gap-5 [&>a]:h-[66px] [&>a]:w-[180px] [&>button]:h-[66px] [&>button]:w-[280px] [&>button]:text-[28px]">
         <Link
           href="/auction"
+          onClick={
+            remote
+              ? (event) => {
+                  event.preventDefault();
+                  void remote.leave();
+                }
+              : undefined
+          }
           className={`${buttonStyles({ variant: 'secondary', size: 'exit' })} gap-3 text-[#1c1b1f]! hover:brightness-95`}
         >
           <span aria-hidden="true">←</span>나가기
@@ -163,6 +225,11 @@ export default function AuctionRoom({
         <AuctionBidModal
           auctionId={auction.id}
           bidderId={viewerId}
+          remote={
+            remote
+              ? { auction, balance: remote.balance, ready: remote.ready, submit: remote.submit }
+              : undefined
+          }
           now={now}
           onClose={() => setBidOpen(false)}
           onSuccess={() => {

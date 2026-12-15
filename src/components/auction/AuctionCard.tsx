@@ -55,7 +55,7 @@ export default function AuctionCard({
         <span>
           인원{' '}
           <strong>
-            {auction.participantCount}/{auction.participantCapacity}
+            {auction.countsUnknown ? '?' : `${auction.participantCount}/${auction.participantCapacity}`}
           </strong>
         </span>
       </div>

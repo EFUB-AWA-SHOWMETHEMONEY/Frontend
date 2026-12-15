@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import AuctionDetailPage from '../src/app/(main)/auction/[auctionId]/page';
-import AuctionDetailContainer from '../src/components/auction/AuctionDetailContainer';
+import AuctionDetailContainer, {
+  MockAuctionDetailContainer,
+} from '../src/components/auction/AuctionDetailContainer';
 import AuctionCard from '../src/components/auction/AuctionCard';
 import AuctionRoom from '../src/components/auction/AuctionRoom';
 import MainShell from '../src/components/layout/MainShell';
@@ -54,7 +56,7 @@ test('dynamic route awaits params and passes the exact requested ID, even for un
 });
 
 test('server snapshot shows loading rather than prematurely classifying client-created IDs as invalid', () => {
-  const html = renderToStaticMarkup(<AuctionDetailContainer auctionId="auction-created-1" />);
+  const html = renderToStaticMarkup(<MockAuctionDetailContainer auctionId="auction-created-1" />);
   assert.match(html, /경매방을 불러오는 중/);
   assert.doesNotMatch(html, /경매방을 찾을 수 없어요/);
 });
@@ -140,7 +142,7 @@ test('Public price and bidder view updates from the shared record, not the refer
   );
   assert.match(html, /1,700/);
   assert.match(html, /실제 닉네임/);
-  assert.match(html, /avatar-tiger.svg/);
+  assert.match(html, /tiger\.png/);
   assert.doesNotMatch(html, /아직 입찰 없음/);
 });
 
@@ -191,11 +193,13 @@ test('Private HTML contains only the latest own bid and never an opponent amount
 test('MainShell supplies exactly one Header and fixed viewport to a detail room', () => {
   const room = makeStore().getState().getRoomData('auction-002', viewerId)!;
   const html = renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}><PathnameContext.Provider value="/auction/auction-002">
-      <MainShell>
-        <AuctionRoom room={room} viewerId={viewerId} nickname="나" />
-      </MainShell>
-    </PathnameContext.Provider></QueryClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <PathnameContext.Provider value="/auction/auction-002">
+        <MainShell>
+          <AuctionRoom room={room} viewerId={viewerId} nickname="나" />
+        </MainShell>
+      </PathnameContext.Provider>
+    </QueryClientProvider>,
   );
   assert.equal((html.match(/<header\b/g) ?? []).length, 1);
   assert.equal((html.match(/fixed inset-0/g) ?? []).length, 1);

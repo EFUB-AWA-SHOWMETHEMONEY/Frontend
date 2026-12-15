@@ -3,13 +3,15 @@
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from './Header';
+import PrivateRevealCoordinator from '@/components/auction/PrivateRevealCoordinator';
+import { financeMock } from '@/api/finance';
+import { useStore } from 'zustand';
+import { memberStore } from '@/stores/memberStore';
 import DesignViewport, { HeaderZoomContext } from './DesignViewport';
 import AuctionViewport from '@/components/auction/AuctionViewport';
 import { useMyInfo } from '@/hooks/useMyInfo';
 import { useMyMoney } from '@/hooks/useMyMoney';
 import { hydrateMemberStore } from '@/stores/memberStore';
-import { useQuizStore } from '@/stores/quizStore';
-import { dailyQuiz } from '@/constants/quiz';
 
 // 1920x1080 공통 틀(DesignViewport)을 쓰는 페이지와 틀 바깥 배경
 const DESIGN_PAGES: Record<string, { className?: string; upscale?: boolean }> = {
@@ -32,21 +34,26 @@ export default function MainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const nickname = useMyInfo().data?.nickname ?? '';
   const myMoney = useMyMoney();
-  const quizRewards = useQuizStore((state) => state.totalRewards);
   useEffect(() => {
     void hydrateMemberStore();
   }, []);
 
+  const mockBalance = useStore(memberStore, (state) => state.balance);
+  // 모든 화면이 같은 잔액을 표시: Mock 모드는 공용 Mock 원장, 실제 모드는 서버 회원 잔액
+  const mockRoute = financeMock;
   const header = (
-    <Header
-      nickname={nickname}
-      balance={pathname === '/quiz' ? dailyQuiz.initialBalance + quizRewards : myMoney.data?.money}
-      onRetryBalance={
-        pathname !== '/quiz' && myMoney.isError && !myMoney.isFetching
-          ? () => void myMoney.refetch()
-          : undefined
-      }
-    />
+    <>
+      {!financeMock && <PrivateRevealCoordinator />}
+      <Header
+        nickname={nickname}
+        balance={mockRoute ? mockBalance : myMoney.data?.money}
+        onRetryBalance={
+          !mockRoute && myMoney.isError && !myMoney.isFetching
+            ? () => void myMoney.refetch()
+            : undefined
+        }
+      />
+    </>
   );
   if (pathname === '/auction' || pathname.startsWith('/auction/')) {
     // 경매장은 아직 공통 틀 밖이지만 자체 틀이 1배까지만 줄여서 헤더 배율이 같음

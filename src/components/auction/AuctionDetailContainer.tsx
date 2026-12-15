@@ -1,4 +1,6 @@
 'use client';
+import { financeMock } from '@/api/finance';
+import AuctionApiRoom from './AuctionApiRoom';
 
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -8,13 +10,15 @@ import { auctionStore } from '@/stores/auctionStore';
 import { MOCK_AUCTION_MEMBER_ID } from '@/constants/auctionMock';
 import { buttonStyles } from '@/components/common/Button';
 import AuctionRoom from './AuctionRoom';
+import type { MockAuctionRoomData } from '@/types/auctionMock';
+import { useMyCharacter } from '@/hooks/useMyCharacter';
 import AuctionRoomLoading from './AuctionRoomLoading';
 
 const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-export default function AuctionDetailContainer({ auctionId }: { auctionId: string }) {
+export function MockAuctionDetailContainer({ auctionId }: { auctionId: string }) {
   // Memory store is synchronous. Wait for the browser snapshot before classifying IDs:
   // the server cannot know about auctions created during this client session.
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -31,7 +35,7 @@ export default function AuctionDetailContainer({ auctionId }: { auctionId: strin
     auctionStore,
     (state) => state.getRoomData(auctionId, MOCK_AUCTION_MEMBER_ID)?.result,
   );
-  const nickname = '?';
+  const nickname = '나';
   if (!ready) return <AuctionRoomLoading />;
   if (!auction) {
     return (
@@ -47,10 +51,21 @@ export default function AuctionDetailContainer({ auctionId }: { auctionId: strin
     );
   }
   return (
-    <AuctionRoom
+    <MockRoom
       room={{ auction, bids: bids ?? [], messages: [], result: result ?? null }}
-      viewerId={MOCK_AUCTION_MEMBER_ID}
       nickname={nickname}
     />
   );
+}
+
+// Only a rendered room needs the member's character (React Query).
+function MockRoom(props: { room: MockAuctionRoomData; nickname: string }) {
+  const viewerCharacter = useMyCharacter();
+  return (
+    <AuctionRoom {...props} viewerId={MOCK_AUCTION_MEMBER_ID} viewerCharacter={viewerCharacter} />
+  );
+}
+
+export default function AuctionDetailContainer(props: { auctionId: string }) {
+  return financeMock ? <MockAuctionDetailContainer {...props} /> : <AuctionApiRoom {...props} />;
 }

@@ -4,18 +4,26 @@ import ShopItemImage from './ShopItemImage';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import Modal from '@/components/common/Modal';
-import type { ShopProduct } from '@/constants/shop';
+import type { ShopProductView as ShopProduct } from './ShopMain';
 import { useShopStore } from '@/hooks/useShopStore';
 
 interface Props {
+  remote?: { balance: number; pending: boolean };
   transaction: { kind: 'purchase' | 'sale'; product: ShopProduct } | null;
   error: string;
   onClose: () => void;
   onConfirm: () => void;
 }
 
-export default function ShopTransactionModal({ transaction, error, onClose, onConfirm }: Props) {
-  const balance = useShopStore((state) => state.balance);
+export default function ShopTransactionModal({
+  transaction,
+  error,
+  onClose,
+  onConfirm,
+  remote,
+}: Props) {
+  const mockBalance = useShopStore((state) => state.balance);
+  const balance = remote?.balance ?? mockBalance;
   const product = transaction?.product;
   const buying = transaction?.kind === 'purchase';
   const price = product ? (buying ? product.purchasePrice : product.salePrice) : 0;
@@ -29,7 +37,7 @@ export default function ShopTransactionModal({ transaction, error, onClose, onCo
       onClose={onClose}
       title={buying ? '아이템 상세 정보' : '아이템 판매 확인'}
       actions={
-        <Button disabled={insufficient || !!error} onClick={onConfirm}>
+        <Button disabled={insufficient || !!error || remote?.pending} onClick={onConfirm}>
           {buying ? '구매하기' : '판매하기'}
         </Button>
       }
@@ -45,7 +53,7 @@ export default function ShopTransactionModal({ transaction, error, onClose, onCo
             <div>
               <div className="flex items-center gap-3">
                 <Badge variant={product.category}>
-                  {product.category === 'hat' ? '모자' : '얼굴'}
+                  {product.categoryLabel ?? (product.category === 'hat' ? '모자' : '얼굴')}
                 </Badge>
                 <h3 className="text-[28px] leading-[35px] text-black">{product.name}</h3>
               </div>
