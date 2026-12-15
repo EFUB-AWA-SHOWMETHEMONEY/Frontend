@@ -16,7 +16,13 @@ import { useMyCharacter } from '@/hooks/useMyCharacter';
 import { useMyMoney } from '@/hooks/useMyMoney';
 import { useFinanceMutation } from '@/hooks/useFinanceMutation';
 import { readCommit } from '@/utils/privateBid';
-import { parseAuctionEvent, type AuctionEvent } from '@/utils/auctionEvents';
+import {
+  appendChat,
+  applyParticipantEvent,
+  parseAuctionEvent,
+  toChatMessage,
+  type AuctionEvent,
+} from '@/utils/auctionEvents';
 import type { MockAuctionRoomData } from '@/types/auctionMock';
 import AuctionRoom from './AuctionRoom';
 
@@ -48,16 +54,37 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
   const client = socket?.client,
     connected = socket?.isConnected ?? false,
     memberId = member.data?.memberId;
-  const roomRef = useRef(room);
+  const roomRef = useRef(room),
+    participantsRef = useRef<AuctionParticipant[]>([]);
   useEffect(() => {
     roomRef.current = room;
   }, [room]);
   useEffect(() => {
     if (!client || !connected || !memberId || !Number.isSafeInteger(id) || id <= 0) return;
+    const EV = auctionSocket.events;
     let disposed = false,
       initialized = false,
       loading = false,
+      lastSnapshotAt = 0,
       events: AuctionEvent[] = [];
+    // Concurrent snapshot responses can resolve out of order; only a newer one may replace the roster.
+    const applySnapshot = (snapshot: {
+      snapshotAt: number;
+      participants: AuctionParticipant[];
+    }) => {
+      if (snapshot.snapshotAt < lastSnapshotAt) return;
+      lastSnapshotAt = snapshot.snapshotAt;
+      participantsRef.current = snapshot.participants; // synchronous: back-to-back events chain
+      setParticipants(snapshot.participants);
+      setRoom((old) =>
+        old
+          ? {
+              ...old,
+              auction: { ...old.auction, participantCount: snapshot.participants.length },
+            }
+          : old,
+      );
+    };
     const controller = new AbortController();
     const fail = (cause: unknown) => {
       if (!disposed) setError(financeError(cause));
@@ -81,7 +108,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
     };
     const apply = (e: AuctionEvent) => {
       if (disposed) return;
-      if (e.type === 'auction_closed') {
+      if (e.type === EV.closed) {
         const sold =
           (e.status === 'SUCCESS' || e.status === 'CLOSED') &&
           typeof e.winnerId === 'number' &&
@@ -119,7 +146,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         void refreshFinance(queryClient);
         return;
       }
-      if (e.type === 'auction_opened') {
+      if (e.type === EV.opened) {
         void auctionApi
           .join(id, controller.signal)
           .then((info) => {
@@ -128,7 +155,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           .catch(fail);
         return;
       }
-      if (e.type === 'bid_accepted' && e.ts >= lastBidTs.current) {
+      if (e.type === EV.bid && e.ts >= lastBidTs.current) {
         // Price/deadline field changes remain confined to this event adapter.
         const price = e.price ?? e.currentPrice;
         if (!validMoney(price) || typeof e.newDeadline !== 'number') return;
@@ -151,50 +178,22 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         void refreshFinance(queryClient);
         return;
       }
-      if (e.type === 'user_joined' || e.type === 'user_left') {
-        void auctionApi
-          .participants(id, controller.signal)
-          .then((snapshot) => {
-            if (disposed) return;
-            setParticipants(snapshot.participants);
-            setRoom((old) =>
-              old
-                ? {
-                    ...old,
-                    auction: { ...old.auction, participantCount: snapshot.participantCount },
-                  }
-                : old,
-            );
-          })
-          .catch(fail);
+      if (e.type === EV.joined || e.type === EV.left) {
+        // Seats follow the roster: the event payload updates it at once (idempotent per memberId).
+        const next = applyParticipantEvent(participantsRef.current, e);
+        if (next) applySnapshot({ snapshotAt: Math.max(e.ts, lastSnapshotAt), participants: next });
+        else
+          void auctionApi
+            .participants(id, controller.signal)
+            .then((snapshot) => {
+              if (!disposed) applySnapshot(snapshot);
+            })
+            .catch(fail);
         return;
       }
-      const chatText = e.text ?? e.content;
-      if (
-        e.type === 'auction_chat' &&
-        typeof chatText === 'string' &&
-        typeof e.memberId === 'number' &&
-        typeof e.nickname === 'string'
-      ) {
-        setRoom((old) =>
-          old
-            ? {
-                ...old,
-                messages: [
-                  ...old.messages,
-                  {
-                    messageId: `${e.ts}:${e.memberId}:${chatText}`,
-                    auctionId: String(id),
-                    senderId: String(e.memberId),
-                    senderName: e.nickname as string,
-                    content: chatText as string,
-                    createdAt: new Date(e.ts).toISOString(),
-                  },
-                ].slice(-200),
-              }
-            : old,
-        );
-      }
+      const message = toChatMessage(e);
+      if (message)
+        setRoom((old) => (old ? { ...old, messages: appendChat(old.messages, message) } : old));
     };
     async function initialize(info: AuctionJoin) {
       if (loading) return;
@@ -215,7 +214,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           info.commitDeadline ??
           info.entryDeadline ??
           info.readyStartTime;
-        setParticipants(snapshot.participants);
+        applySnapshot(snapshot);
         setHighestName(highest?.highestBidderNickname ?? null);
         lastBidTs.current = highest?.lastBidAt ? serverTime(highest.lastBidAt) : 0;
         const vault = info.type === 'PRIVATE' ? readCommit(memberId!, id) : {};
@@ -230,7 +229,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             startTime: new Date(serverTime(info.readyStartTime)).toISOString(),
             scheduledStartTime: new Date(serverTime(info.readyStartTime)).toISOString(),
             endTime: new Date(serverTime(deadline)).toISOString(),
-            participantCount: snapshot.participantCount,
+            participantCount: snapshot.participants.length,
             participantCapacity: info.maxParticipants,
             status: info.status === 'OPEN' ? 'IN_PROGRESS' : 'SCHEDULED',
             canEnter: true,
@@ -260,9 +259,9 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         for (const e of events)
           if (
             e.ts > snapshot.snapshotAt ||
-            e.type === 'auction_closed' ||
-            e.type === 'auction_opened' ||
-            (e.type === 'bid_accepted' && e.ts >= lastBidTs.current)
+            e.type === EV.closed ||
+            e.type === EV.opened ||
+            (e.type === EV.bid && e.ts >= lastBidTs.current)
           )
             apply(e);
         events = [];
@@ -290,7 +289,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
               fail(new Error('이벤트가 너무 많아요. 다시 연결해 주세요.'));
               return;
             }
-            if (event.type === 'user_joined' && event.memberId === memberId) void initialize(info);
+            if (event.type === EV.joined && event.memberId === memberId) void initialize(info);
           } else apply(event);
         });
       })
