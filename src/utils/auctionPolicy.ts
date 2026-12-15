@@ -72,7 +72,8 @@ export function tiedBidPolicy() {
 }
 
 export function currencySettlementPolicy() {
-  // TODO(MOAMOA-87): confirm debit/lock/refund timing. Never mutate memberStore here.
+  // Settled by the 2026-11-23 policy: mock coins move via AuctionLedger in auctionStore.
+  // This pure policy stub never mutates memberStore.
   return { status: 'UNRESOLVED' } as const;
 }
 
