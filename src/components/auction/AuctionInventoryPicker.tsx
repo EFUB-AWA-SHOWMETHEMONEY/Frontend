@@ -1,5 +1,8 @@
 import Image from 'next/image';
-import type { auctionInventory } from '@/utils/auction';
+export type AuctionInventoryView = readonly {
+  instanceId: string;
+  product: { id?: string; name: string; image: string };
+}[];
 
 export default function AuctionInventoryPicker({
   items,
@@ -7,7 +10,7 @@ export default function AuctionInventoryPicker({
   onSelect,
   hydrated,
 }: {
-  items: ReturnType<typeof auctionInventory>;
+  items: AuctionInventoryView;
   selectedId: string;
   onSelect: (id: string) => void;
   hydrated: boolean;

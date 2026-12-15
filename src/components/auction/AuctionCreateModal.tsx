@@ -15,16 +15,19 @@ import {
 import { AUCTION_DESIGN_WIDTH, AUCTION_DESIGN_HEIGHT } from '@/constants/auction';
 import { viewportScale } from '@/utils/viewport';
 import type { AuctionType, CreateAuctionInput } from '@/types/auction';
-import AuctionInventoryPicker from './AuctionInventoryPicker';
+import AuctionInventoryPicker, { type AuctionInventoryView } from './AuctionInventoryPicker';
 
 export default function AuctionCreateModal({
   onClose,
   onCreate,
+  inventory,
 }: {
+  inventory?: { items: AuctionInventoryView; hydrated: boolean };
   onClose: () => void;
-  onCreate: (input: CreateAuctionInput) => string | null;
+  onCreate: (input: CreateAuctionInput) => string | null | Promise<string | null>;
 }) {
-  const { items, hydrated } = useAuctionInventory();
+  const mockInventory = useAuctionInventory();
+  const { items, hydrated } = inventory ?? mockInventory;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const effectiveId = selectedId ?? items[0]?.instanceId ?? '';
   const [openedAt] = useState(() => new Date());
@@ -88,7 +91,7 @@ export default function AuctionCreateModal({
     return () => window.removeEventListener('resize', fit);
   }, []);
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (submitted.current) return;
     if (!canSubmit) {
@@ -97,7 +100,7 @@ export default function AuctionCreateModal({
     }
     submitted.current = true;
     setSubmitting(true);
-    const failure = onCreate({
+    const failure = await onCreate({
       ownedItemInstanceId: effectiveId,
       startingPrice: price!,
       startTime: timestamp,
@@ -116,7 +119,9 @@ export default function AuctionCreateModal({
       <Modal
         isOpen
         size="wide"
-        onClose={onClose}
+        onClose={() => {
+          if (!submitting) onClose();
+        }}
         title="내 아이템"
         className="[&_button:enabled:hover]:brightness-[0.96] [&_button:focus-visible]:outline-3 [&_button:focus-visible]:outline-offset-[5px] [&_button:focus-visible]:outline-brown-dark"
         actions={
@@ -217,13 +222,12 @@ export default function AuctionCreateModal({
                   {
                     value: 'PUBLIC',
                     label: 'Public',
-                    description:
-                      '입찰가가 모두에게 보이고, 10초 동안 더 높은 입찰이 없으면 낙찰돼요.',
+                    description: '입찰가 공개. 마감 10초 이내 입찰 시 마감이 10초 연장돼요.',
                   },
                   {
                     value: 'PRIVATE',
                     label: 'Private',
-                    description: '입찰가를 각자 한 번만 적고, 마감 후 가장 높은 사람이 낙찰돼요.',
+                    description: '여러 번 입찰할 수 있어요. 내 마지막 입찰가로 마감 후 경쟁해요.',
                   },
                 ] as const
               ).map((option) => (
