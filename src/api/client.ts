@@ -35,7 +35,7 @@ function isApiFailure(body: unknown): body is ApiFailure {
     typeof body === 'object' &&
     body !== null &&
     (body as ApiFailure).success === false &&
-    typeof (body as ApiFailure).errorCode === 'string'
+    typeof (body as ApiFailure).message === 'string'
   );
 }
 
@@ -46,7 +46,7 @@ function toApiError(error: unknown): unknown {
   if (!response) return new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요.');
   if (isApiFailure(response.data)) {
     const { errorCode, message } = response.data;
-    return new ApiError(response.status, errorCode, message);
+    return new ApiError(response.status, errorCode || 'UNKNOWN_ERROR', message);
   }
   return new ApiError(response.status, 'UNKNOWN_ERROR', DEFAULT_ERROR_MESSAGE);
 }
@@ -131,8 +131,12 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
   if (response.status === 204) return undefined as T;
 
   const body = response.data;
-  if (!body.success) {
-    throw new ApiError(response.status, body.errorCode, body.message);
+  if (!body || body.success !== true) {
+    throw new ApiError(
+      response.status,
+      body?.errorCode || 'INVALID_RESPONSE',
+      body?.message || DEFAULT_ERROR_MESSAGE,
+    );
   }
   return body.data;
 }
