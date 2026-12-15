@@ -5,6 +5,7 @@ import { createMemberId, memberIds } from '../store';
 import { clients, makeError, sendError, type Client } from './clients';
 import { handleChat, handleMove, leavePlaza, syncPlazaPresence } from './plaza';
 import { buildFrame, parseFrames, type Frame } from './stomp';
+import { onAuctionSend, onAuctionSubscribe, onAuctionUnsubscribe } from '../auction';
 
 // CONNECT 인증 실패: ERROR 프레임을 보내고 연결 종료
 function rejectConnect(client: Client, errorCode: SocketError['errorCode'], message: string) {
@@ -59,12 +60,15 @@ function handleFrame(client: Client, frame: Frame) {
       const { id, destination } = frame.headers;
       client.subscriptions.set(id, destination);
       syncPlazaPresence(client);
+      onAuctionSubscribe(client, destination);
       return;
     }
 
     case 'UNSUBSCRIBE': {
+      const destination = client.subscriptions.get(frame.headers.id);
       client.subscriptions.delete(frame.headers.id);
       syncPlazaPresence(client);
+      if (destination) onAuctionUnsubscribe(client, destination);
       return;
     }
 
@@ -73,6 +77,7 @@ function handleFrame(client: Client, frame: Frame) {
       try {
         if (dest === STOMP_DEST.PLAZA_MOVE) handleMove(client, frame.body);
         else if (dest === STOMP_DEST.PLAZA_CHAT) handleChat(client, frame.body);
+        else onAuctionSend(client, dest, frame.body);
       } catch (error) {
         // 여기 오는 건 예상하지 못한 내부 오류
         console.error(`[SEND 처리 오류] ${dest}`, error);
@@ -123,6 +128,10 @@ export function attachSocket(server: Server) {
     ws.on('close', () => {
       leavePlaza(client);
       clients.delete(client);
+      // 연결 끊김: 구독하던 경매방에서도 빠짐
+      const destinations = [...client.subscriptions.values()];
+      client.subscriptions.clear();
+      for (const destination of destinations) onAuctionUnsubscribe(client, destination);
       if (client.nickname) console.log(`연결 종료: ${client.nickname}`);
     });
   });
