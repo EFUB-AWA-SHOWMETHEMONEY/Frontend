@@ -3,7 +3,7 @@ export interface PrivateCommit {
   amount: number;
   salt: string;
   hash: string;
-  state: 'pending' | 'confirmed' | 'revealing' | 'revealed';
+  state: 'pending' | 'confirmed' | 'revealing' | 'revealed' | 'rejected';
   bidId?: number;
 }
 export interface CommitVault {
@@ -40,7 +40,7 @@ export function readCommit(memberId: number, auctionId: number): CommitVault {
       if (
         !/^[a-f0-9]{32}$/.test(entry.salt) ||
         !/^[a-f0-9]{64}$/.test(entry.hash) ||
-        !['pending', 'confirmed', 'revealing', 'revealed'].includes(entry.state)
+        !['pending', 'confirmed', 'revealing', 'revealed', 'rejected'].includes(entry.state)
       )
         throw new Error('저장된 입찰 자료를 확인할 수 없어요.');
     }
@@ -50,5 +50,6 @@ export function saveCommit(memberId: number, auctionId: number, vault: CommitVau
   const key = commitKey(memberId, auctionId),
     json = JSON.stringify(vault);
   localStorage.setItem(key, json);
-  if (localStorage.getItem(key) !== json) throw new Error('입찰 자료를 저장할 수 없어 제출을 중단했어요.');
+  if (localStorage.getItem(key) !== json)
+    throw new Error('입찰 자료를 저장할 수 없어 제출을 중단했어요.');
 }

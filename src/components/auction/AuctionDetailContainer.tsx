@@ -33,7 +33,7 @@ export function MockAuctionDetailContainer({ auctionId }: { auctionId: string })
     auctionStore,
     (state) => state.getRoomData(auctionId, MOCK_AUCTION_MEMBER_ID)?.result,
   );
-  const nickname = '?';
+  const nickname = '나';
   if (!ready) return <AuctionRoomLoading />;
   if (!auction) {
     return (

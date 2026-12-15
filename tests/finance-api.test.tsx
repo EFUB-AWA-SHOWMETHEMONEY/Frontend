@@ -41,7 +41,17 @@ test('auction transport uses plural endpoints and private commit never sends amo
       status: 200,
       statusText: 'OK',
       headers: {},
-      data: { success: true, data: {} },
+      data: {
+        success: true,
+        data: {
+          bidId: 1,
+          auctionId: 42,
+          bidderId: 1,
+          currentPrice: 1500,
+          commitDeadline: '2026-12-15T10:00:00',
+          revealedAmount: 1500,
+        },
+      },
     };
   };
   try {
@@ -57,5 +67,22 @@ test('auction transport uses plural endpoints and private commit never sends amo
     assert.deepEqual(requests[2].data, { amount: 1500 });
   } finally {
     apiClient.defaults.adapter = previous;
+  }
+});
+
+test('malformed successful payment response never becomes a success', async () => {
+  const old = apiClient.defaults.adapter;
+  apiClient.defaults.adapter = async (config) => ({
+    config,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    data: { success: true, data: null },
+  });
+  try {
+    await assert.rejects(auctionApi.commit(42, 'abc'));
+    await assert.rejects(auctionApi.bid(42, 1500));
+  } finally {
+    apiClient.defaults.adapter = old;
   }
 });

@@ -1,4 +1,4 @@
-import { api } from './client';
+import { financeApi as api, checked, validMoney } from './finance';
 import { requireId, requireMoney } from './finance';
 import type { AuctionType } from '@/types/auction';
 export interface AuctionListing {
@@ -68,7 +68,19 @@ export interface CommitAccepted {
 const path = (id: number) => `/api/auctions/${requireId(id)}`;
 export const auctionApi = {
   list: (signal?: AbortSignal) =>
-    api.get<{ auctions: AuctionListing[]; totalCount: number }>('/api/auctions', { signal }),
+    checked(
+      api.get<{ auctions: AuctionListing[]; totalCount: number }>('/api/auctions', { signal }),
+      (d) =>
+        Array.isArray(d.auctions) &&
+        d.auctions.every(
+          (a) =>
+            validMoney(a.startPrice) &&
+            a.auctionId > 0 &&
+            Boolean(a.itemInfo) &&
+            Boolean(a.auctionOwner) &&
+            Number.isFinite(Date.parse(a.readyStartTime)),
+        ),
+    ),
   create: (input: {
     inventoryId: number;
     type: AuctionType;
@@ -77,25 +89,59 @@ export const auctionApi = {
   }) => {
     requireId(input.inventoryId);
     requireMoney(input.startPrice);
-    return api.post<AuctionJoin>('/api/auctions', input);
+    return checked(
+      api.post<AuctionJoin>('/api/auctions', input),
+      (d) => Number.isSafeInteger(d.auctionId) && d.auctionId > 0,
+    );
   },
   join: (id: number, signal?: AbortSignal) =>
-    api.post<AuctionJoin>(`${path(id)}/join`, undefined, { signal }),
+    checked(
+      api.post<AuctionJoin>(`${path(id)}/join`, undefined, { signal }),
+      (d) =>
+        d.auctionId === id &&
+        validMoney(d.startPrice) &&
+        ['READY', 'OPEN'].includes(d.status) &&
+        ['PUBLIC', 'PRIVATE'].includes(d.type),
+    ),
   leave: (id: number) => api.post<null>(`${path(id)}/leave`),
   participants: (id: number, signal?: AbortSignal) =>
-    api.get<AuctionSnapshot>(`${path(id)}/participants`, { signal }),
+    checked(
+      api.get<AuctionSnapshot>(`${path(id)}/participants`, { signal }),
+      (d) =>
+        d.auctionId === id &&
+        Number.isFinite(d.snapshotAt) &&
+        Array.isArray(d.participants) &&
+        Boolean(d.auctionItem),
+    ),
   highest: (id: number, signal?: AbortSignal) =>
-    api.get<HighestBid>(`${path(id)}/public/bids/highest`, { signal }),
+    checked(
+      api.get<HighestBid>(`${path(id)}/public/bids/highest`, { signal }),
+      (d) => d.auctionId === id && validMoney(d.currentPrice) && validMoney(d.bidCount),
+    ),
   bid: (id: number, amount: number) =>
-    api.post<BidAccepted>(`${path(id)}/public/bids`, { amount: requireMoney(amount) }),
+    checked(
+      api.post<BidAccepted>(`${path(id)}/public/bids`, { amount: requireMoney(amount) }),
+      (d) =>
+        d.auctionId === id &&
+        validMoney(d.currentPrice) &&
+        Number.isSafeInteger(d.bidderId) &&
+        typeof d.commitDeadline === 'string',
+    ),
   commit: (id: number, commitHash: string) =>
-    api.post<CommitAccepted>(`${path(id)}/private/bids`, { commitHash }),
+    checked(
+      api.post<CommitAccepted>(`${path(id)}/private/bids`, { commitHash }),
+      (d) =>
+        d.auctionId === id && Number.isSafeInteger(d.bidId) && Number.isSafeInteger(d.bidderId),
+    ),
   reveal: (id: number, amount: number, salt: string) =>
-    api.post<{
-      bidId: number;
-      auctionId: number;
-      bidderId: number;
-      revealedAmount: number;
-      revealedAt: string;
-    }>(`${path(id)}/private/bids/reveal`, { amount: requireMoney(amount), salt }),
+    checked(
+      api.post<{
+        bidId: number;
+        auctionId: number;
+        bidderId: number;
+        revealedAmount: number;
+        revealedAt: string;
+      }>(`${path(id)}/private/bids/reveal`, { amount: requireMoney(amount), salt }),
+      (d) => d.auctionId === id && d.revealedAmount === amount && Number.isSafeInteger(d.bidId),
+    ),
 };

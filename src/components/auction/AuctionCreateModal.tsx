@@ -222,7 +222,7 @@ export default function AuctionCreateModal({
                   {
                     value: 'PUBLIC',
                     label: 'Public',
-                    description: '입찰가 공개. 마감 10초 이내 입찰 시 남은 시간이 10초가 돼요.',
+                    description: '입찰가 공개. 마감 10초 이내 입찰 시 마감이 10초 연장돼요.',
                   },
                   {
                     value: 'PRIVATE',

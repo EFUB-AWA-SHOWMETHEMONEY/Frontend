@@ -9,11 +9,11 @@ export function parseAuctionEvent(body: string, auctionId: number): AuctionEvent
   try {
     const e = JSON.parse(body) as AuctionEvent;
     return e &&
-      e.auctionId === auctionId &&
+      (e.auctionId === undefined || e.auctionId === auctionId) &&
       typeof e.type === 'string' &&
       typeof e.ts === 'number' &&
       Number.isFinite(e.ts)
-      ? e
+      ? { ...e, auctionId }
       : null;
   } catch {
     return null;

@@ -2,9 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMyInfo } from '@/hooks/useMyInfo';
-import { auctionApi } from '@/api/auction';
-import { financeError, financeMock, refreshFinance, serverTime } from '@/api/finance';
-import { readCommit, saveCommit } from '@/utils/privateBid';
+import { revealSavedCommit } from '@/api/privateAuction';
+import { financeError, financeMock, refreshFinance } from '@/api/finance';
 /** Remains mounted after leaving a room: reveal is allowed without participation. */
 export default function PrivateRevealCoordinator() {
   const memberId = useMyInfo().data?.memberId,
@@ -21,32 +20,13 @@ export default function PrivateRevealCoordinator() {
         const prefix = `moamoa:api:private:${memberId}:`;
         for (const key of Object.keys(localStorage).filter((key) => key.startsWith(prefix))) {
           const id = Number(key.slice(prefix.length));
-          const task = async () => {
-            const vault = readCommit(memberId!, id),
-              active = vault.active;
-            if (
-              !active ||
-              vault.pending ||
-              active.state !== 'confirmed' ||
-              !vault.commitDeadline ||
-              !vault.revealDeadline
-            )
-              return;
-            const now = Date.now();
-            if (now < serverTime(vault.commitDeadline) || now >= serverTime(vault.revealDeadline))
-              return;
-            saveCommit(memberId!, id, { ...vault, active: { ...active, state: 'revealing' } });
-            try {
-              await auctionApi.reveal(id, active.amount, active.salt);
-              saveCommit(memberId!, id, { ...vault, active: { ...active, state: 'revealed' } });
-              await refreshFinance(client);
-            } catch (cause) {
-              if (!stopped) setError(`?? ${id} ?? ?? ?? ??: ${financeError(cause)}`);
-            }
-          };
-          if (navigator.locks)
-            await navigator.locks.request(`private-reveal:${memberId}:${id}`, task);
-          else await task();
+          // One failed auction must not block reveals for the others.
+          try {
+            const result = await revealSavedCommit(memberId!, id, true);
+            if (result) await refreshFinance(client);
+          } catch (cause) {
+            if (!stopped) setError(`경매 ${id} 입찰 공개 실패: ${financeError(cause)}`);
+          }
         }
       } catch (cause) {
         if (!stopped) setError(financeError(cause));

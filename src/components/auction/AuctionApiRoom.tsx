@@ -6,13 +6,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { StompSubscription } from '@stomp/stompjs';
 import { StompContext } from '@/components/StompProvider';
 import { auctionApi, type AuctionJoin, type AuctionParticipant } from '@/api/auction';
-import { ApiError } from '@/api/client';
+import { revealSavedCommit, submitPrivateCommit } from '@/api/privateAuction';
+import { auctionSocket } from '@/api/auctionSocket';
 import { fetchItem } from '@/api/item';
 import { financeError, refreshFinance, serverTime, validMoney } from '@/api/finance';
 import { useMyInfo } from '@/hooks/useMyInfo';
 import { useMyMoney } from '@/hooks/useMyMoney';
 import { useFinanceMutation } from '@/hooks/useFinanceMutation';
-import { makePrivateCommit, readCommit, saveCommit } from '@/utils/privateBid';
+import { readCommit } from '@/utils/privateBid';
 import { parseAuctionEvent, type AuctionEvent } from '@/utils/auctionEvents';
 import type { MockAuctionRoomData } from '@/types/auctionMock';
 import AuctionRoom from './AuctionRoom';
@@ -129,7 +130,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         const price = e.price ?? e.currentPrice;
         if (!validMoney(price) || typeof e.newDeadline !== 'number') return;
         lastBidTs.current = e.ts;
-        setHighestName(typeof e.nickname === 'string' ? e.nickname : null);
+        setHighestName(typeof e.nickname === 'string' ? e.nickname : '입찰자 확인 중');
         setRoom((old) =>
           old && old.auction.type === 'PUBLIC'
             ? {
@@ -165,9 +166,10 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
           .catch(fail);
         return;
       }
+      const chatText = e.text ?? e.content;
       if (
         e.type === 'auction_chat' &&
-        typeof e.content === 'string' &&
+        typeof chatText === 'string' &&
         typeof e.memberId === 'number' &&
         typeof e.nickname === 'string'
       ) {
@@ -178,11 +180,11 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
                 messages: [
                   ...old.messages,
                   {
-                    messageId: `${e.ts}:${e.memberId}:${e.content}`,
+                    messageId: `${e.ts}:${e.memberId}:${chatText}`,
                     auctionId: String(id),
                     senderId: String(e.memberId),
                     senderName: e.nickname as string,
-                    content: e.content as string,
+                    content: chatText as string,
                     createdAt: new Date(e.ts).toISOString(),
                   },
                 ].slice(-200),
@@ -268,14 +270,15 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
       }
     }
     const timeout = setTimeout(() => {
-      if (!disposed && !initialized) setError('입장 확인 이벤트를 받지 못했어요. 연결 및 WebSocket 계약을 확인해 주세요.');
+      if (!disposed && !initialized)
+        setError('입장 확인 이벤트를 받지 못했어요. 연결 및 WebSocket 계약을 확인해 주세요.');
     }, 15000);
     void auctionApi
       .join(id, controller.signal)
       .then((info) => {
         if (disposed) return;
         updateJoin(info);
-        subscription.current = client.subscribe(`/topic/auctions/${id}`, (message) => {
+        subscription.current = client.subscribe(auctionSocket.topic(id), (message) => {
           const event = parseAuctionEvent(message.body, id);
           if (!event) return;
           if (!initialized) {
@@ -291,6 +294,7 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
       .catch(fail);
     return () => {
       disposed = true;
+      setReady(false);
       clearTimeout(timeout);
       controller.abort();
       subscription.current?.unsubscribe();
@@ -323,38 +327,26 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
         );
         setHighestName(member.data?.nickname ?? null);
       } else {
-        const previous = readCommit(memberId, id);
-        if (previous.pending) throw new Error('이전 입찰 응답이 불확실해요. 저장 자료를 보존하고 서버 확인이 필요해요.');
-        const pending = await makePrivateCommit(amount);
-        saveCommit(memberId, id, { ...previous, pending });
-        try {
-          const accepted = await auctionApi.commit(id, pending.hash);
-          saveCommit(memberId, id, {
-            commitDeadline: join?.commitDeadline ?? undefined,
-            revealDeadline: join?.revealDeadline ?? undefined,
-            active: { ...pending, state: 'confirmed', bidId: accepted.bidId },
-          });
-          setRoom((old) =>
-            old
-              ? {
-                  ...old,
-                  bids: [
-                    {
-                      bidId: String(accepted.bidId),
-                      auctionId: String(id),
-                      bidderId: String(memberId),
-                      amount,
-                      submittedAt: accepted.committedAt,
-                    },
-                  ],
-                }
-              : old,
-          );
-        } catch (cause) {
-          if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500)
-            saveCommit(memberId, id, previous);
-          throw cause;
-        }
+        const accepted = await submitPrivateCommit(memberId, id, amount, {
+          commitDeadline: join?.commitDeadline ?? undefined,
+          revealDeadline: join?.revealDeadline ?? undefined,
+        });
+        setRoom((old) =>
+          old
+            ? {
+                ...old,
+                bids: [
+                  {
+                    bidId: String(accepted.bidId),
+                    auctionId: String(id),
+                    bidderId: String(memberId),
+                    amount,
+                    submittedAt: accepted.committedAt,
+                  },
+                ],
+              }
+            : old,
+        );
       }
     } finally {
       bidLock.current = false;
@@ -363,19 +355,11 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
   }
   async function reveal() {
     if (!memberId) return;
-    const outcome = await mutation.run(async () => {
-      const vault = readCommit(memberId, id);
-      if (vault.pending || !vault.active) throw new Error('공개할 입찰 자료를 확정할 수 없어요. 서버 확인이 필요해요.');
-      if (vault.active.state === 'revealed' || vault.active.state === 'revealing')
-        throw new Error('공개 요청을 이미 보냈어요. 중복 전송하지 않습니다.');
-      saveCommit(memberId, id, { ...vault, active: { ...vault.active, state: 'revealing' } });
-      const result = await auctionApi.reveal(id, vault.active.amount, vault.active.salt);
-      saveCommit(memberId, id, { ...vault, active: { ...vault.active, state: 'revealed' } });
-      return result;
-    });
+    const outcome = await mutation.run(() => revealSavedCommit(memberId, id));
     if (outcome) setRevealNotice('입찰 금액을 공개했어요. 서버 정산을 기다려 주세요.');
   }
   async function leave() {
+    if (bidLock.current || mutation.pending) return;
     if (roomRef.current?.result) {
       router.push('/auction');
       return;
@@ -390,14 +374,16 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
       router.push('/auction');
     }
   }
-  const chatDestination = process.env.NEXT_PUBLIC_AUCTION_CHAT_DESTINATION?.replace(
-    '{auctionId}',
-    String(id),
-  );
+  const chatDestination = auctionSocket.chat(id);
   const status =
+    (!Number.isSafeInteger(id) || id <= 0 ? '잘못된 경매 주소예요.' : '') ||
     error ||
     mutation.error ||
-    (!connected ? '실시간 연결을 기다리는 중이에요.' : !ready ? '경매 입장을 확인하는 중이에요.' : '');
+    (!connected
+      ? '실시간 연결을 기다리는 중이에요.'
+      : !ready && !room?.result
+        ? '경매 입장을 확인하는 중이에요.'
+        : '');
   return (
     <>
       {room && (
@@ -413,8 +399,12 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
             leave,
             chatReady: ready && connected && Boolean(chatDestination),
             send: (content) => {
-              if (!client?.connected || !chatDestination) throw new Error('채팅 전송 경로가 설정되지 않았어요.');
-              client.publish({ destination: chatDestination, body: JSON.stringify({ content }) });
+              if (!client?.connected || !chatDestination)
+                throw new Error('채팅 전송 경로가 설정되지 않았어요.');
+              client.publish({
+                destination: chatDestination,
+                body: auctionSocket.chatBody(content),
+              });
             },
             winnerName: participants.find((p) => String(p.memberId) === room.result?.winnerId)
               ?.nickname,
@@ -440,7 +430,10 @@ export default function AuctionApiRoom({ auctionId }: { auctionId: string }) {
       )}
       {join?.type === 'PRIVATE' && room && !room.result && (
         <div className="absolute top-[370px] left-[1527px] w-[326px] rounded-xl bg-ivory p-4 text-lg">
-          <p>{revealNotice || '커밋 마감 후 자동으로 공개합니다. 마감까지 이 브라우저에서 로그인 상태를 유지해주세요.'}</p>
+          <p>
+            {revealNotice ||
+              '커밋 마감 후 자동으로 공개합니다. 마감까지 이 브라우저에서 로그인 상태를 유지해주세요.'}
+          </p>
           <button
             disabled={
               mutation.pending ||
