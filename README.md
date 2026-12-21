@@ -49,7 +49,7 @@
 | 구분 | 🐥 박보현 | 🧸 오나연 |
 | :--- | :--- | :--- |
 | **Image** | <img width="300" alt="박보현" src="docs/readme/profile-gusqkr.png" /> | <img width="300" alt="오나연" src="docs/readme/profile-nayeon653.png" /> |
-| **담당 영역** | 인증 · 공통 레이아웃, 광장, 마이홈, 거래, 소켓 기반 | 경매, 은행, 상점, 퀴즈 |
+| **담당 영역** | 인증, 광장, 마이홈, 거래, 헤더 프로필·알림, 소켓 기반 | 디자인 시스템 · 공통 레이아웃, 경매, 은행, 상점, 퀴즈 |
 | **GitHub** | [@gusqkr](https://github.com/gusqkr) | [@nayeon653](https://github.com/nayeon653) |
 
 <br/>
@@ -63,7 +63,7 @@
 | 로딩 | 진입 로딩 화면, 진행바 |
 | 로그인 | 자체 로그인, 카카오 소셜 로그인, `authStore` |
 | 회원가입 | 자체 가입, 소셜 가입 추가정보, 닉네임 중복 확인 |
-| 공통 레이아웃 | `MainShell`, `Header`, 프로필·알림 패널 |
+| 헤더 패널 | 프로필·알림 패널, 회원 탈퇴, 1920×1080 화면 틀 |
 | 광장 (메인) | 캐릭터 이동, 실시간 채팅, `StompProvider` |
 | 마이홈 | 캐릭터·인벤토리, 아이템 장착 |
 | 거래 | 사용자 간 아이템 거래 |
@@ -77,8 +77,10 @@
 | 은행 | 상품 목록·상세, 가입, 내 계좌 |
 | 상점 | 아이템 목록·상세, 구매 모달 |
 | 퀴즈 | 퀴즈 진행, 정답 선택, 보상 |
+| 디자인 시스템 | `globals.css` 디자인 토큰, `Button`·`Modal`·`Badge`·`EmptyState` 공통 컴포넌트 |
+| 공통 레이아웃 | `MainShell`, `Header` |
 
-> `components/common/` 공통 UI와 `styles/globals.css` 디자인 토큰은 초기 세팅 시 함께 정의합니다.
+> `Input`·`LoadingScreen`·`ProgressBar` 등 각자 화면에서 필요해 만든 공통 컴포넌트는 `components/common/`에 함께 둡니다.
 
 <br/>
 
